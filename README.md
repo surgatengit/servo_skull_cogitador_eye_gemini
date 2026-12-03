@@ -43,7 +43,8 @@
 
 | | Qué hace | Por qué mola |
 |---|---|---|
-| 🎙️ | **Narra e interpreta** | Describe la escena con voz natural y cambia de tono, ritmo y actitud para el villano, el posadero o el monstruo de la cripta. Elige entre **cuatro voces**. |
+| 🎙️ | **Narra e interpreta** | Un máster **humano y cercano**, con énfasis y humor, que cambia de tono, ritmo y actitud para el villano, el posadero o el monstruo de la cripta. |
+| 🃏 | **Turnos con cartel** | El máster dice «empieza Ana» y en pantalla sale **«Turno de Ana»**: el micrófono se cierra y podéis pensar y debatir sin que conteste. Ana pulsa, cuenta su acción y le toca al siguiente. Cuando habéis actuado todos, **«Acontecimientos»**: pulsáis y el máster resuelve, con tiradas ocultas si hace falta. |
 | 🎲 | **Dados reales, sin trampas** | Salen del **generador aleatorio por hardware** del chip, animados en pantalla: **crítico en dorado, pifia en rojo**. Tres sistemas: **suma** (2d20, 3d6…), **porcentaje** (d100 con decenas y unidades) y **reserva** (hasta **10 dados**, contando éxitos). |
 | 👆 | **Tira tú mismo** | El máster prepara tu tirada según tu habilidad y el botón de la pantalla lo dice («2D20», «D%», «6D10»). Tocas, ruedan los dados y el máster lo recibe al instante, aunque esté hablando. |
 | 📱 | **Tu móvil, tu secreto** | Cada jugador abre una dirección en su móvil, escribe su nombre y recibe **solo lo suyo**. El secreto sale borroso y solo se lee **manteniendo pulsado**. Sin app y sin cuentas: funciona en la Wi‑Fi de casa. |
@@ -119,7 +120,7 @@ foto con su cámara y te la describe.
 | 🔁 | **Robusto** | Reconexión automática, modelo de reserva si el principal falla, avisos claros en pantalla y modo de recuperación siempre disponible. |
 | 🎲 | **Modo rol (RoleMaster, 1.6.0)** | Di «vamos a jugar a rol» y Cogitador hace de **máster**: explica las reglas, crea los personajes, interpreta a cada uno con su propia voz y pide tiradas. Los dados son **reales** (generador aleatorio del chip) y salen animados en pantalla, con crítico y pifia. Sirve para tres tipos de juego: dados que se **suman** (2d20, 3d6), **porcentaje** (d100 con dos d10) y **reserva** (hasta 10 dados contando éxitos). Cada jugador entra desde su **móvil** y ve allí su **ficha** y sus **secretos**; la partida se **guarda** en Cogitador para continuarla otro día, y se puede descargar o subir como archivo. |
 | 🤫 | **Secretos en el móvil** | En modo rol, cada jugador abre en su móvil la dirección que sale en pantalla, escribe su nombre y recibe **solo sus secretos**. Si alguien no tiene móvil, el suyo sale en pantalla hasta que la toca. |
-| 🎙️ | **Cuatro voces** | Charon y Algenib (chico), Kore y Sulafat (chica). Se cambian pidiéndoselo («ponte voz de chica»), tocando el círculo de arriba a la derecha o por USB. |
+| 🎙️ | **Voces de Gemini 4** | Sami (serena) y Brio (más viva), del plan gratuito de Gemini 4 Live. Se cambian pidiéndoselo, tocando el círculo de arriba a la derecha o por USB. Con el modelo de reserva habla con Charon. |
 | 🔎 | **Google Search opcional** | Puede buscar en Google datos recientes (desactivado por defecto: el plan gratuito agota la cuota). |
 | 💸 | **Coste cero para empezar** | Funciona con el **plan gratuito** de Gemini (con sus límites de uso). |
 | 🧪 | **Hecho con rigor** | Tests en PC, simulador de la interfaz, parches documentados y probados en el hardware real, y una copia mínima del BSP oficial que arregla la memoria DMA de la pantalla. |

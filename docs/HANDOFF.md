@@ -11,6 +11,36 @@ Empieza por aquí en cualquier sesión nueva. El detalle está en [DESIGN.md](DE
 (requisitos y arquitectura) y en [INSTALL.md](INSTALL.md) (instalación, restauración, seguridad y
 el historial completo de las pruebas físicas).
 
+## 0. En curso: 1.7.0 (rama `feat/master-turns`, 2026-12-03)
+
+Decidido con el propietario tras salir Gemini 4 Live (2026-12-02):
+- **Modelo:** `gemini-4-live` principal y `gemini-3.1-flash-live-preview` alternativo. Mismo
+  endpoint `v1beta`; sin `thinkingConfig` (nivel `MINIMAL`). En 4 Live las funciones son
+  `NON_BLOCKING` por defecto: el cliente añade `"behavior":"BLOCKING"` salvo en Flash Live.
+- **Voces:** solo Sami (por defecto) y Brio, gratuitas y exclusivas de Gemini 4; con el 3.1 se
+  usa Charon. Una voz guardada de 1.6 (Charon, Kore…) pasa a Sami.
+- **Co más ágil:** personalidad sin «solemne», `silenceDurationMs` 500 ms (servidor ≈ 800 ms).
+- **Máster humano:** `modo_rol` reconecta con otra personalidad (`MASTER_PERSONA`, se pierde lo
+  hablado, aceptado por el propietario) y otras funciones.
+- **Turnos con cartel:** `pedir_turno` cierra el micrófono al acabar el máster (estado WAITING) y
+  muestra un cartel pulsable: «escuchar» abre el micrófono para un jugador o para la mesa;
+  «continuar» avisa al máster (fichas leídas, acontecimientos). Tiradas ocultas con `secreta`.
+- **Fin:** `terminar_partida` exige `guardar_partida`; cartel «FIN DE LA PARTIDA», la página del
+  móvil sigue abierta para descargar y al pulsar vuelve Co.
+- 2026-12-04: override borrado e instalada la 1.7.0 (sana, `gemini-4-live`, Sami). Primera
+  partida: voces bien, continuar y guardar bien. Fallos y cambios (sin instalar aún):
+  - Distorsión al rato de hablar: Gemini 4 manda el audio a tiempo real (el 3.1 iba ~30 s por
+    delante) y los huecos de la Wi-Fi vaciaban el búfer. Búfer de reproducción adaptativo
+    (`app_audio`, 300–1200 ms) y `play{underruns=… prebuffer=…}` en el `diag`.
+  - Micrófono abierto tras hablar el máster (olvida `pedir_turno`, segunda ronda sin parar): en
+    modo rol el micrófono nunca se abre solo; sin cartel sale el genérico «Os toca».
+  - Repeticiones de Sami: la charla de la mesa podía interrumpir al máster en sus pausas (micro
+    abierto en PROCESSING); ahora no. Además, la persona pide no repetir tras una función, y el
+    registro muestra las transcripciones (`COGITADOR_LOG_TRANSCRIPTS`, beta) e
+    `model interrupted by the user's voice`.
+  - Título del cartel cortado («…Y VUESTRO SECRETO»): dos líneas y cartel 18 px más alto.
+- Pendiente: instalar y repetir la prueba 15 con registro en directo.
+
 ## 1. Estado en una frase
 
 Cogitador M-01 **1.5.0** funciona en el ESP-Mosaico. Es un ojo mecánico GSP que:
@@ -41,7 +71,7 @@ ahora; queda para revisar. Google Search está implementado pero
 | Ruta local | `esp-mosaico-vibe/projects/servocraneo_gemini_direct/` (repo Git propio, dentro del espacio de trabajo) |
 | Firmware en el dispositivo | **v1.5.0 final** (`main`, pulso de `CAM_RESET` + reset por SCCB), instalada desde la Release con `iris system-update --bundle` (2026-11-25). Fotos correctas tras la instalación sin apagar; `iris restart` + foto aún sin probar con esta versión |
 | Dispositivo | ESP-Mosaico, Device ID `4553502d4952495301001c2904d11390`, USB (COM7 control / COM6 datos) |
-| Modelo Gemini | `gemini-3.1-flash-live-preview` (principal) / `gemini-3.8-live` (alternativo) |
+| Modelo Gemini | 1.7.0: `gemini-4-live` (principal) / `gemini-3.1-flash-live-preview` (alternativo); hasta 1.6.1: 3.1 / 3.8 |
 | Clave de API | Provisionada en la NVS propia del dispositivo (`cog_secret`); no está en el repo |
 | App anterior | ESP-Claw = Mosaico-Claw 0.8.0, Idea **100000** (restaurable desde Vibe Mode → Mis Ideas) |
 

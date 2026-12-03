@@ -47,6 +47,9 @@ typedef struct {
     void (*set_role_badge)(void *ui, const char *text);  /**< "2D20", "D%", "6D10" */
     void (*show_roll)(void *ui, const app_cogitador_session_roll_t *roll);
     void (*show_secret)(void *ui, const char *player, const char *text);
+    /* Optional turn card (1.7.0): tapping it reports APP_COGITADOR_SESSION_ACTION_CARD. */
+    void (*show_card)(void *ui, const char *title, const char *text, const char *hint);
+    void (*hide_card)(void *ui);
     void *ui;
 } app_cogitador_session_ui_t;
 
@@ -65,6 +68,7 @@ typedef enum {
     APP_COGITADOR_SESSION_ACTION_VOICE_NEXT = 0, /**< voice badge: next voice */
     APP_COGITADOR_SESSION_ACTION_ROLE_ROLL,      /**< dice badge (role mode): the prepared player roll */
     APP_COGITADOR_SESSION_ACTION_CLOSE_HOLD,     /**< role mode: eye held, leave the game */
+    APP_COGITADOR_SESSION_ACTION_CARD,           /**< role mode: turn card tapped */
 } app_cogitador_session_action_t;
 
 typedef struct {

@@ -23,12 +23,15 @@ static const char *TAG = "app_secrets";
 #define API_KEY_MAX_LEN     (APP_SECRETS_API_KEY_CAPACITY - 1)
 
 static const char *const ALLOWED_MODELS[] = {
+    "gemini-4-live",
     "gemini-3.8-live",
     "gemini-3.1-flash-live-preview",
 };
 
-/* Gemini Live prebuilt voices (aistudio.google.com/docs/speech-generation, 2026-11). */
+/* Gemini Live prebuilt voices (aistudio.google.com/docs/speech-generation, 2026-11),
+ * plus the two Gemini 4 Live voices Co offers on screen (1.7.0). */
 static const char *const ALLOWED_VOICES[] = {
+    "Sami", "Brio",
     "Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe",
     "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", "Algenib",
     "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux", "Pulcherrima",

@@ -70,10 +70,20 @@ a tap toggles idle/listening. Networking and audio are not simulated.
   - the text is mapped to the card charset and word-wrapped by `secret_text.c` (27 columns,
     11 lines; host-tested);
   - it stays until it is tapped.
-- The eye animation pauses under the dice panel and the secret card, as it does under the gallery.
+- Turn card (1.7.0, `app_cogitador_eye_show_card(title, text, hint)` / `_hide_card`):
+  - a 360×196 box with an amber border in the middle of the screen (`card`, the last scene object):
+    title (one line, 22 glyphs, upper case), text (4 lines of 26 glyphs, `secret_text.c`) and a
+    cyan hint line («PULSA Y HABLA», «PULSA PARA CONTINUAR», «PULSA PARA SALIR»);
+  - a tap on it hides it, blinks and reports `APP_COGITADOR_EYE_ACTION_CARD`;
+  - it is drawn on top of everything, so the render task hides it while the dice panel, a secret
+    card or the gallery is shown and brings it back afterwards;
+  - in role mode a hold outside the box still leaves the game.
+- The eye animation pauses under the dice panel, the secret card and the turn card, as it does
+  under the gallery.
 - In role mode (device only, input interceptor), a press held ~1.5 s on the eye, outside the badges
   and overlays, reports `APP_COGITADOR_EYE_ACTION_CLOSE_HOLD`, and its release is swallowed.
-- PC preview: the voice badge cycles C/A/K/S and shows a secret on the fourth voice. The dice
+- PC preview: the voice badge cycles S/B/S/B, shows a turn card on the second step and a secret
+  on the fourth. The dice
   badge cycles a 2d20 critical, a 1d20 fumble, a percentile roll, a 6d10 pool and a 10d10 pool
   (the preview builds `app_cogitador_session/cogitador_rol.c` for this).
 

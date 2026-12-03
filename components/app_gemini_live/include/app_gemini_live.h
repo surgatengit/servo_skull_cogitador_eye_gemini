@@ -52,12 +52,17 @@ typedef void (*app_gemini_live_cb_t)(const app_gemini_live_event_t *event, void 
 typedef struct {
     const char *model;              /**< e.g. "gemini-3.8-live" (copied). */
     const char *fallback_model;     /**< Used after repeated setup failures (copied, optional). */
-    const char *voice;              /**< Prebuilt voice name, e.g. "Charon" (copied). */
+    const char *voice;              /**< Prebuilt voice name, e.g. "Sami" (copied). */
+    const char *legacy_voice;       /**< Voice for 2.x/3.x models, which lack the Gemini 4
+                                         voice library (copied, optional: NULL = voice). */
     const char *language;           /**< BCP-47, e.g. "es-ES" (copied). */
     const char *system_instruction; /**< Persona (copied). */
     bool google_search;             /**< Declare the native googleSearch tool in setup. */
     const char *function_declarations; /**< JSON array of functionDeclarations (copied,
-                                            optional); calls arrive as APP_GL_EVT_TOOL_CALL. */
+                                            optional); calls arrive as APP_GL_EVT_TOOL_CALL.
+                                            Sent with behavior BLOCKING to the models
+                                            that default to NON_BLOCKING (not Flash Live). */
+    uint32_t silence_ms;            /**< VAD silenceDurationMs; 0 = server default (~800 ms). */
     app_gemini_live_cb_t on_event;  /**< Required. */
     void *ctx;
 } app_gemini_live_config_t;
@@ -93,9 +98,17 @@ esp_err_t app_gemini_live_send_tool_response(app_gemini_live_handle_t handle, co
  * Any task except the event callback. */
 esp_err_t app_gemini_live_send_text(app_gemini_live_handle_t handle, const char *utf8);
 
-/** Prebuilt voice for later connections (copied). Call while disconnected:
- * ESP_ERR_INVALID_STATE otherwise. Session task only. */
-esp_err_t app_gemini_live_set_voice(app_gemini_live_handle_t handle, const char *voice);
+/** Prebuilt voice for later connections (copied); legacy_voice (optional) replaces it
+ * on 2.x/3.x models. Call while disconnected: ESP_ERR_INVALID_STATE otherwise.
+ * Session task only. */
+esp_err_t app_gemini_live_set_voice(app_gemini_live_handle_t handle, const char *voice,
+                                    const char *legacy_voice);
+
+/** Persona for later connections: system instruction, function declarations
+ * (JSON array or NULL) and VAD silence (0 = server default), all copied. Call
+ * while disconnected: ESP_ERR_INVALID_STATE otherwise. Session task only. */
+esp_err_t app_gemini_live_set_persona(app_gemini_live_handle_t handle, const char *system_instruction,
+                                      const char *function_declarations, uint32_t silence_ms);
 
 /** Signal a paused microphone (automatic VAD). Any task. */
 esp_err_t app_gemini_live_send_audio_stream_end(app_gemini_live_handle_t handle);

@@ -21,7 +21,7 @@ Examples (from the project directory, inside esp-mosaico-vibe/projects/):
     python tools/provision_key.py --model gemini-3.1-flash-live-preview
     python tools/provision_key.py --model "" # back to the firmware default
     python tools/provision_key.py --clear    # erase the key from the device
-    python tools/provision_key.py --voice Kore  # voice for the next conversations
+    python tools/provision_key.py --voice Brio  # voice for the next conversations
     python tools/provision_key.py --voice ""    # back to the firmware default voice
 
 Use USB (the default ESP-Iris transport) for provisioning.
@@ -41,11 +41,11 @@ from pathlib import Path
 SERVICE = 0x5658
 SET_API_KEY, CLEAR_API_KEY, STATUS, SET_MODEL, SET_VOICE = 1, 2, 3, 4, 5
 # Gemini Live prebuilt voices (same list as the firmware, app_secrets.c).
-VOICES = ("Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe",
+VOICES = ("Sami", "Brio", "Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe",
           "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", "Algenib",
           "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux", "Pulcherrima",
           "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat")
-MODELS = ("gemini-3.8-live", "gemini-3.1-flash-live-preview")
+MODELS = ("gemini-4-live", "gemini-3.8-live", "gemini-3.1-flash-live-preview")
 KEY_PATTERN = re.compile(r"^[A-Za-z0-9._-]{30,128}$")
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -113,7 +113,7 @@ def main() -> int:
     group.add_argument("--status", action="store_true", help="show whether a key is stored")
     group.add_argument("--clear", action="store_true", help="erase the stored key")
     group.add_argument("--model", metavar="NAME", help=f"set model override ({', '.join(MODELS)} or '')")
-    group.add_argument("--voice", metavar="NAME", help="set the voice (one of the 30 Gemini voices, or '')")
+    group.add_argument("--voice", metavar="NAME", help="set the voice (see VOICES, or '')")
     args = parser.parse_args()
 
     if args.status:

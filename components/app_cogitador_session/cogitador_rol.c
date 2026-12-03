@@ -4,13 +4,11 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Genders as listed by Google Cloud (docs.cloud.google.com/text-to-speech/docs/chirp3-hd);
- * styles from the Gemini speech-generation voice table. */
+/* The owner's pick (2026-12-03): two free-tier Gemini 4 Live voices. Both exist
+ * only in the Gemini 4 voice library; the 3.x fallback model speaks with Charon. */
 static const cogitador_rol_voice_t VOICES[] = {
-    { "Charon",  "CHICO" },
-    { "Algenib", "CHICO GRAVE" },
-    { "Kore",    "CHICA FIRME" },
-    { "Sulafat", "CHICA CÁLIDA" },
+    { "Sami", "SERENA", "Charon" },  /* AI Studio: "Cool and confident. Low pitch" */
+    { "Brio", "VIVA",   "Charon" },
 };
 
 size_t cogitador_rol_voice_count(void)
@@ -40,6 +38,12 @@ const cogitador_rol_voice_t *cogitador_rol_voice_next(const char *name)
 {
     const int i = cogitador_rol_voice_index(name);
     return &VOICES[i < 0 ? 0 : ((size_t)i + 1U) % cogitador_rol_voice_count()];
+}
+
+const char *cogitador_rol_voice_legacy(const char *name)
+{
+    const int i = cogitador_rol_voice_index(name);
+    return i < 0 ? name : VOICES[i].legacy;
 }
 
 unsigned cogitador_rol_die(cogitador_rol_rand32_fn rand32, void *ctx, unsigned sides)

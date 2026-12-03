@@ -53,10 +53,12 @@ struct app_gemini_live {
     char *model;
     char *fallback_model;
     char *voice;
+    char *legacy_voice;           /* voice for 3.x models (no Gemini 4 library), or NULL */
     char *language;
     char *system_instruction;
     bool google_search;
     char *function_declarations;  /* JSON array, or NULL */
+    uint32_t silence_ms;          /* VAD silenceDurationMs, 0 = server default */
     app_gemini_live_cb_t on_event;
     void *ctx;
 
@@ -122,11 +124,26 @@ const char *app_gemini_live_active_model(app_gemini_live_handle_t gl)
     return (gl->use_fallback && gl->fallback_model) ? gl->fallback_model : gl->model;
 }
 
+/* 2.x/3.x Live models: 30 prebuilt voices only (no Gemini 4 voice library). */
+static bool is_legacy_model(const char *model)
+{
+    return strncmp(model, "gemini-2", 8) == 0 || strncmp(model, "gemini-3", 8) == 0;
+}
+
+/* gemini-4-live and gemini-3.8-live run functions NON_BLOCKING unless told
+ * otherwise; Flash Live models are synchronous only. Co's functions return data
+ * the model must wait for (dice, secrets, saves), so they block. */
+static bool wants_blocking_functions(const char *model)
+{
+    return strstr(model, "flash-live") == NULL;
+}
+
 /* Build the setup message with cJSON so the persona is escaped correctly. */
 static char *build_setup(struct app_gemini_live *gl)
 {
+    const char *model = app_gemini_live_active_model(gl);
     char model_path[96];
-    snprintf(model_path, sizeof(model_path), "models/%s", app_gemini_live_active_model(gl));
+    snprintf(model_path, sizeof(model_path), "models/%s", model);
     cJSON *root = cJSON_CreateObject();
     cJSON *setup = cJSON_AddObjectToObject(root, "setup");
     cJSON_AddStringToObject(setup, "model", model_path);
@@ -137,7 +154,9 @@ static char *build_setup(struct app_gemini_live *gl)
     cJSON *speech = cJSON_AddObjectToObject(gen, "speechConfig");
     cJSON *voice = cJSON_AddObjectToObject(speech, "voiceConfig");
     cJSON *prebuilt = cJSON_AddObjectToObject(voice, "prebuiltVoiceConfig");
-    cJSON_AddStringToObject(prebuilt, "voiceName", gl->voice ? gl->voice : "Charon");
+    const char *voice_name =
+        (is_legacy_model(model) && gl->legacy_voice) ? gl->legacy_voice : gl->voice;
+    cJSON_AddStringToObject(prebuilt, "voiceName", voice_name ? voice_name : "Charon");
     cJSON_AddStringToObject(speech, "languageCode", gl->language ? gl->language : "es-ES");
 
     if (gl->system_instruction) {
@@ -147,13 +166,22 @@ static char *build_setup(struct app_gemini_live *gl)
         cJSON_AddStringToObject(part, "text", gl->system_instruction);
         cJSON_AddItemToArray(parts, part);
     }
-    /* No thinkingConfig is sent: 3.1 Flash Live keeps its default level and 3.8
+    /* No thinkingConfig is sent: 4 Live and 3.1 Flash Live keep their default
+     * MINIMAL level (blocking functions and turnComplete work as before) and 3.8
      * Live rejects the field. */
     cJSON *decls = gl->function_declarations ? cJSON_Parse(gl->function_declarations) : NULL;
     if (gl->function_declarations && !cJSON_IsArray(decls)) {
         ESP_LOGE(TAG, "function declarations are not a JSON array; not declared");
         cJSON_Delete(decls);
         decls = NULL;
+    }
+    if (decls && wants_blocking_functions(model)) {
+        cJSON *decl;
+        cJSON_ArrayForEach(decl, decls) {
+            if (!cJSON_GetObjectItemCaseSensitive(decl, "behavior")) {
+                cJSON_AddStringToObject(decl, "behavior", "BLOCKING");
+            }
+        }
     }
     if (gl->google_search || decls) {
         cJSON *tools = cJSON_AddArrayToObject(setup, "tools");
@@ -177,6 +205,9 @@ static char *build_setup(struct app_gemini_live *gl)
     cJSON *rt = cJSON_AddObjectToObject(setup, "realtimeInputConfig");
     cJSON *aad = cJSON_AddObjectToObject(rt, "automaticActivityDetection");
     cJSON_AddBoolToObject(aad, "disabled", false);
+    if (gl->silence_ms) {
+        cJSON_AddNumberToObject(aad, "silenceDurationMs", (double)gl->silence_ms);
+    }
     cJSON *cwc = cJSON_AddObjectToObject(setup, "contextWindowCompression");
     cJSON_AddObjectToObject(cwc, "slidingWindow");
     cJSON *resume = cJSON_AddObjectToObject(setup, "sessionResumption");
@@ -539,6 +570,8 @@ esp_err_t app_gemini_live_create(const app_gemini_live_config_t *config,
     gl->model = dup_or_null(config->model);
     gl->fallback_model = dup_or_null(config->fallback_model);
     gl->voice = dup_or_null(config->voice);
+    gl->legacy_voice = dup_or_null(config->legacy_voice);
+    gl->silence_ms = config->silence_ms;
     gl->language = dup_or_null(config->language);
     gl->system_instruction = dup_or_null(config->system_instruction);
     gl->google_search = config->google_search;
@@ -551,7 +584,8 @@ esp_err_t app_gemini_live_create(const app_gemini_live_config_t *config,
     gl->tx = heap_caps_malloc(GL_TX_CAPACITY, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!gl->model || !gl->lock || !gl->rx || !gl->pcm || !gl->tx || grounding_err != ESP_OK ||
             (config->fallback_model && !gl->fallback_model) ||
-            (config->voice && !gl->voice) || (config->language && !gl->language) ||
+            (config->voice && !gl->voice) || (config->legacy_voice && !gl->legacy_voice) ||
+            (config->language && !gl->language) ||
             (config->system_instruction && !gl->system_instruction) ||
             (config->function_declarations && !gl->function_declarations)) {
         app_gemini_live_handle_t tmp = gl;
@@ -765,7 +799,8 @@ esp_err_t app_gemini_live_send_text(app_gemini_live_handle_t gl, const char *utf
     return err;
 }
 
-esp_err_t app_gemini_live_set_voice(app_gemini_live_handle_t gl, const char *voice)
+esp_err_t app_gemini_live_set_voice(app_gemini_live_handle_t gl, const char *voice,
+                                    const char *legacy_voice)
 {
     if (!gl || !voice || !voice[0]) {
         return ESP_ERR_INVALID_ARG;
@@ -774,12 +809,42 @@ esp_err_t app_gemini_live_set_voice(app_gemini_live_handle_t gl, const char *voi
         return ESP_ERR_INVALID_STATE; /* the voice is fixed by the setup message */
     }
     char *copy = dup_or_null(voice);
-    if (!copy) {
+    char *legacy = dup_or_null(legacy_voice);
+    if (!copy || (legacy_voice && !legacy)) {
+        psram_free(copy);
+        psram_free(legacy);
         return ESP_ERR_NO_MEM;
     }
     psram_free(gl->voice);
+    psram_free(gl->legacy_voice);
     gl->voice = copy;
-    ESP_LOGI(TAG, "next conversations use voice %s", voice);
+    gl->legacy_voice = legacy;
+    ESP_LOGI(TAG, "next conversations use voice %s (3.x models: %s)", voice,
+             legacy_voice ? legacy_voice : voice);
+    return ESP_OK;
+}
+
+esp_err_t app_gemini_live_set_persona(app_gemini_live_handle_t gl, const char *system_instruction,
+                                      const char *function_declarations, uint32_t silence_ms)
+{
+    if (!gl) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (gl->client) {
+        return ESP_ERR_INVALID_STATE; /* fixed by the setup message */
+    }
+    char *instruction = dup_or_null(system_instruction);
+    char *decls = dup_or_null(function_declarations);
+    if ((system_instruction && !instruction) || (function_declarations && !decls)) {
+        psram_free(instruction);
+        psram_free(decls);
+        return ESP_ERR_NO_MEM;
+    }
+    psram_free(gl->system_instruction);
+    psram_free(gl->function_declarations);
+    gl->system_instruction = instruction;
+    gl->function_declarations = decls;
+    gl->silence_ms = silence_ms;
     return ESP_OK;
 }
 
@@ -888,6 +953,7 @@ esp_err_t app_gemini_live_destroy(app_gemini_live_handle_t *handle)
     psram_free(gl->model);
     psram_free(gl->fallback_model);
     psram_free(gl->voice);
+    psram_free(gl->legacy_voice);
     psram_free(gl->language);
     psram_free(gl->system_instruction);
     psram_free(gl->function_declarations);

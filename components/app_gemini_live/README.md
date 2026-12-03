@@ -13,7 +13,12 @@ always verified), `espressif/cjson` (PSRAM allocator) and Mbed TLS base64.
   and `sessionResumption` (with the latest handle on reconnects). With
   `config.google_search`, also `tools: [{"googleSearch":{}}]` (native Grounding with
   Google Search, executed by Google; no `toolResponse` needed). No `thinkingConfig`
-  is sent (`gemini-3.8-live` rejects it; 3.1 keeps its default `minimal`).
+  is sent (`gemini-3.8-live` rejects it; `gemini-4-live` and 3.1 keep their default `MINIMAL`,
+  where blocking functions and `turnComplete` work as before).
+- 1.7.0: `config.silence_ms` (or `app_gemini_live_set_persona()`) adds
+  `automaticActivityDetection.silenceDurationMs` (server default about 800 ms). On 2.x/3.x
+  models `config.legacy_voice` replaces the voice, since the Gemini 4 voices (Sami, Brio) do not
+  exist there.
 - Uplink: `realtimeInput.audio` (`audio/pcm;rate=16000`, base64) per 40 ms frame;
   `audioStreamEnd` when the mic pauses.
 - Downlink: reassembles fragmented frames (text or binary) up to 256 KiB, then
@@ -31,7 +36,10 @@ always verified), `espressif/cjson` (PSRAM allocator) and Mbed TLS base64.
   working) is reported with `event.in_progress = true`.
 - `usageMetadata`: one INFO line per finished turn (`turn usage: prompt response tool thoughts total`).
 - Functions (1.4.0): `config.function_declarations` (a JSON array) is declared as
-  `tools[].functionDeclarations`.
+  `tools[].functionDeclarations`. Since 1.7.0 each declaration without `behavior` gets
+  `"behavior":"BLOCKING"` on every model except Flash Live (synchronous only): `gemini-4-live`
+  and `gemini-3.8-live` run functions NON_BLOCKING by default, and Co's results (dice, saves)
+  must arrive before the model goes on.
   - Each `toolCall.functionCalls[]` raises `APP_GL_EVT_TOOL_CALL` (`tool_id`, `tool_name`, args JSON
     in `text`).
   - `toolCallCancellation.ids[]` raises `APP_GL_EVT_TOOL_CANCEL`.
@@ -55,6 +63,9 @@ always verified), `espressif/cjson` (PSRAM allocator) and Mbed TLS base64.
 - `on_event` runs on the WebSocket task (core 0, prio 10). It may block briefly
   (playback backpressure) but must never call `disconnect()` or `destroy()`.
 - Each `connect()` starts a fresh conversation (no resumption handle carried over).
+- `app_gemini_live_set_voice(voice, legacy_voice)` and `app_gemini_live_set_persona(instruction,
+  declarations, silence_ms)` (session task, while disconnected) change later connections;
+  the session uses the second to switch between Co and the role master.
 - `app_gemini_live_swap_model()` (session task, while disconnected) makes the other model the
   starting model for later connections until reboot; used by the session's silent-model watchdog.
 - `app_gemini_live_get_stats()` exposes lock-free counters (frames sent/failed, messages,

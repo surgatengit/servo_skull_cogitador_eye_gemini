@@ -28,6 +28,10 @@ static const char *TAG = "app_audio";
 #define PLAYBACK_TASK_PRIO   19
 #define AUDIO_TASK_CORE      1
 #define AUDIO_TASK_STACK     4096
+/* No new samples for this long: the stream has ended, play what is left. */
+#define STREAM_STALL_US      (250 * 1000)
+#define PREBUFFER_STEP_MS    200
+#define PREBUFFER_DECAY_MS   100
 
 /* Singleton: one ES8311 codec. Buffers are instance-owned (no large stack arrays).
  * Cross-task fields use GCC __atomic builtins; the ring is single-producer
@@ -50,6 +54,9 @@ static struct {
     uint32_t flush_request;
     uint32_t mic_enabled;
     int64_t last_audio_us;
+    int64_t last_write_us;    /* app_audio_play: newest sample queued */
+    uint32_t prebuffer_ms;    /* adaptive start threshold, playback task */
+    uint32_t underruns;       /* diagnostics */
     uint32_t level;
     uint32_t mic_frames;      /* diagnostics */
     uint32_t mic_peak;
@@ -107,10 +114,6 @@ static void capture_task(void *arg)
 
 static size_t ring_take(int16_t *out, size_t max)
 {
-    if (__atomic_exchange_n(&s_audio.flush_request, 0U, __ATOMIC_ACQ_REL)) {
-        __atomic_store_n(&s_audio.ring_read,
-                         __atomic_load_n(&s_audio.ring_write, __ATOMIC_ACQUIRE), __ATOMIC_RELEASE);
-    }
     const uint32_t write = __atomic_load_n(&s_audio.ring_write, __ATOMIC_ACQUIRE);
     uint32_t read = s_audio.ring_read;
     size_t available = write - read;
@@ -122,13 +125,63 @@ static size_t ring_take(int16_t *out, size_t max)
     return n;
 }
 
+/* Jitter buffer. Gemini 4 Live streams speech at about real time, so network
+ * jitter would empty the ring mid-word and the zero padding sounds like
+ * distortion. Playback starts once prebuffer_ms is queued (or the stream has
+ * stalled, i.e. ended); when the ring runs dry mid-stream it waits to refill
+ * and the threshold grows, then shrinks again after clean streams. */
+static size_t jitter_take(bool *primed, bool *clean)
+{
+    if (__atomic_exchange_n(&s_audio.flush_request, 0U, __ATOMIC_ACQ_REL)) {
+        __atomic_store_n(&s_audio.ring_read,
+                         __atomic_load_n(&s_audio.ring_write, __ATOMIC_ACQUIRE), __ATOMIC_RELEASE);
+        *primed = false;
+        *clean = true;
+    }
+    const uint32_t queued = __atomic_load_n(&s_audio.ring_write, __ATOMIC_ACQUIRE) -
+                            s_audio.ring_read;
+    const bool stalled = esp_timer_get_time() -
+                         __atomic_load_n(&s_audio.last_write_us, __ATOMIC_ACQUIRE) > STREAM_STALL_US;
+    const uint32_t threshold = s_audio.prebuffer_ms * (APP_AUDIO_SPK_RATE_HZ / 1000);
+    if (!*primed) {
+        if (queued == 0 || (queued < threshold && !stalled)) {
+            return 0;
+        }
+        *primed = true;
+    }
+    if (queued < PLAY_IN_SAMPLES && !stalled) {
+        /* Ran dry while the stream is still arriving: refill before resuming. */
+        *primed = false;
+        *clean = false;
+        __atomic_add_fetch(&s_audio.underruns, 1U, __ATOMIC_RELAXED);
+        const uint32_t grown = s_audio.prebuffer_ms + PREBUFFER_STEP_MS;
+        s_audio.prebuffer_ms = grown < s_audio.config.prebuffer_max_ms
+            ? grown : s_audio.config.prebuffer_max_ms;
+        return 0;
+    }
+    if (queued == 0) {
+        /* The stream ended: next time start from the prebuffer again. */
+        *primed = false;
+        if (*clean && s_audio.prebuffer_ms > s_audio.config.prebuffer_ms) {
+            const uint32_t shrunk = s_audio.prebuffer_ms - PREBUFFER_DECAY_MS;
+            s_audio.prebuffer_ms = shrunk > s_audio.config.prebuffer_ms
+                ? shrunk : s_audio.config.prebuffer_ms;
+        }
+        *clean = true;
+        return 0;
+    }
+    return ring_take(s_audio.play_in, PLAY_IN_SAMPLES);
+}
+
 static void playback_task(void *arg)
 {
     (void)arg;
     const size_t bytes = PLAY_OUT_FRAMES * BUS_CHANNELS * sizeof(int16_t);
     float smoothed = 0.0f;
+    bool primed = false;
+    bool clean = true;
     for (;;) {
-        const size_t got = ring_take(s_audio.play_in, PLAY_IN_SAMPLES);
+        const size_t got = jitter_take(&primed, &clean);
         if (got < PLAY_IN_SAMPLES) {
             memset(&s_audio.play_in[got], 0, (PLAY_IN_SAMPLES - got) * sizeof(int16_t));
         }
@@ -194,6 +247,20 @@ esp_err_t app_audio_start(const app_audio_config_t *config)
     if (s_audio.config.playback_tail_ms == 0) {
         s_audio.config.playback_tail_ms = 300;
     }
+    if (s_audio.config.prebuffer_ms == 0) {
+        s_audio.config.prebuffer_ms = 300;
+    }
+    if (s_audio.config.prebuffer_max_ms < s_audio.config.prebuffer_ms) {
+        s_audio.config.prebuffer_max_ms = s_audio.config.prebuffer_ms > 1200
+            ? s_audio.config.prebuffer_ms : 1200;
+    }
+    if (s_audio.config.prebuffer_max_ms > 4000) {
+        s_audio.config.prebuffer_max_ms = 4000; /* well inside the 8 s ring */
+    }
+    if (s_audio.config.prebuffer_ms > s_audio.config.prebuffer_max_ms) {
+        s_audio.config.prebuffer_ms = s_audio.config.prebuffer_max_ms;
+    }
+    s_audio.prebuffer_ms = s_audio.config.prebuffer_ms;
 
     s_audio.capture_raw = alloc_work(CAPTURE_FRAMES * BUS_CHANNELS * sizeof(int16_t));
     s_audio.capture_mono = alloc_work(CAPTURE_FRAMES * sizeof(float));
@@ -247,9 +314,10 @@ esp_err_t app_audio_start(const app_audio_config_t *config)
         return ESP_ERR_NO_MEM;
     }
     s_audio.started = true;
-    ESP_LOGI(TAG, "audio ready: bus %d Hz, mic %d Hz, speaker %d Hz, gain %.0f dB, volume %d",
-             BUS_RATE_HZ, APP_AUDIO_MIC_RATE_HZ, APP_AUDIO_SPK_RATE_HZ,
-             (double)s_audio.config.mic_gain_db, s_audio.config.volume);
+    ESP_LOGI(TAG, "audio ready: bus %d Hz, mic %d Hz, speaker %d Hz, gain %.0f dB, volume %d, "
+             "prebuffer %u-%u ms", BUS_RATE_HZ, APP_AUDIO_MIC_RATE_HZ, APP_AUDIO_SPK_RATE_HZ,
+             (double)s_audio.config.mic_gain_db, s_audio.config.volume,
+             (unsigned)s_audio.config.prebuffer_ms, (unsigned)s_audio.config.prebuffer_max_ms);
     return ESP_OK;
 }
 
@@ -281,6 +349,7 @@ esp_err_t app_audio_play(const int16_t *pcm, size_t samples, uint32_t timeout_ms
             s_audio.ring[(write + i) % RING_SAMPLES] = pcm[done + i];
         }
         __atomic_store_n(&s_audio.ring_write, write + (uint32_t)n, __ATOMIC_RELEASE);
+        __atomic_store_n(&s_audio.last_write_us, esp_timer_get_time(), __ATOMIC_RELEASE);
         done += n;
     }
     return ESP_OK;
@@ -310,6 +379,15 @@ bool app_audio_is_playing(void)
 uint8_t app_audio_output_level(void)
 {
     return (uint8_t)__atomic_load_n(&s_audio.level, __ATOMIC_RELAXED);
+}
+
+void app_audio_get_play_stats(app_audio_play_stats_t *out)
+{
+    if (!out) {
+        return;
+    }
+    out->underruns = __atomic_load_n(&s_audio.underruns, __ATOMIC_RELAXED);
+    out->prebuffer_ms = __atomic_load_n(&s_audio.prebuffer_ms, __ATOMIC_RELAXED);
 }
 
 void app_audio_get_mic_stats(app_audio_mic_stats_t *out)

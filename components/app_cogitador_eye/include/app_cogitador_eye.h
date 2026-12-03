@@ -45,6 +45,7 @@ typedef enum {
     APP_COGITADOR_EYE_ACTION_VOICE_NEXT = 0, /**< voice badge (top right) tapped */
     APP_COGITADOR_EYE_ACTION_ROLE_ROLL,      /**< dice badge (role mode, right) tapped */
     APP_COGITADOR_EYE_ACTION_CLOSE_HOLD,     /**< role mode: eye held ~1.5 s (leave the game) */
+    APP_COGITADOR_EYE_ACTION_CARD,           /**< turn card tapped (1.7.0); it hides itself */
 } app_cogitador_eye_action_t;
 
 /** Bezel button notification. Runs on the GSP framework task: never block. */
@@ -149,6 +150,20 @@ esp_gsp_err_t app_cogitador_eye_show_roll(app_cogitador_eye_handle_t handle, con
  */
 esp_gsp_err_t app_cogitador_eye_show_secret(app_cogitador_eye_handle_t handle, const char *player,
                                       const char *text);
+
+/**
+ * Show the turn card (1.7.0): a centred box with a title (one line, upper case),
+ * a text (word-wrapped, up to 4 lines of 26 glyphs) and a hint line, e.g.
+ * «TURNO DE ANA» / «Esperando la acción de Ana» / «PULSA Y HABLA». UTF-8 is
+ * mapped to the card charset. A tap on it hides it and reports
+ * APP_COGITADOR_EYE_ACTION_CARD. The eye animation pauses meanwhile; in role
+ * mode a hold outside the box still leaves the game. Any task.
+ */
+esp_gsp_err_t app_cogitador_eye_show_card(app_cogitador_eye_handle_t handle, const char *title,
+                                          const char *text, const char *hint);
+
+/** Hide the turn card (no-op when hidden). Any task. */
+esp_gsp_err_t app_cogitador_eye_hide_card(app_cogitador_eye_handle_t handle);
 
 /** Copy diagnostics; call on the UI loop or after dispatch stops. */
 esp_gsp_err_t app_cogitador_eye_read(app_cogitador_eye_handle_t handle, app_cogitador_eye_snapshot_t *out_snapshot);

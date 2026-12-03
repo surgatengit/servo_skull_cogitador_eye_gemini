@@ -25,7 +25,7 @@ static struct {
     unsigned rolls;
 } backend;
 
-static const char VOICE_INITIALS[] = "CAKS"; /* Charon, Algenib, Kore, Sulafat */
+static const char VOICE_INITIALS[] = "SBSB"; /* Sami, Brio (twice: card, then secret) */
 
 #define DEMO_PHOTOS 3        /* the PC has no photo store: placeholder picture */
 
@@ -106,8 +106,8 @@ static void demo_roll(cogitador_rol_spec_t spec, const uint16_t *values)
     }
 }
 
-/* RoleMaster demo (1.6.0): the voice badge cycles C/A/K/S and shows a secret
- * card on the last voice; the dice badge cycles a 2d20 critical, a 1d20
+/* RoleMaster demo (1.6.0, 1.7.0): the voice badge cycles S/B/S/B, shows the turn
+ * card on the second step and a secret card on the last; the dice badge cycles a 2d20 critical, a 1d20
  * fumble, a percentile roll, a 6d10 pool and a 10d10 pool. */
 static void on_action(app_cogitador_eye_action_t action, void *ctx)
 {
@@ -116,6 +116,10 @@ static void on_action(app_cogitador_eye_action_t action, void *ctx)
         backend.voice = (backend.voice + 1) % 4;
         (void)app_cogitador_eye_set_voice_initial(backend.eye, VOICE_INITIALS[backend.voice]);
         fprintf(stderr, "cogitador_eye_backend: voice %c\n", VOICE_INITIALS[backend.voice]);
+        if (backend.voice == 1) { /* tapping the card hides it (APP_COGITADOR_EYE_ACTION_CARD) */
+            (void)app_cogitador_eye_show_card(backend.eye, "Turno de Íñigo",
+                                              "Esperando la acción de Íñigo", "Pulsa y habla");
+        }
         if (backend.voice == 3) {
             (void)app_cogitador_eye_show_secret(backend.eye, "Íñigo",
                                           "Eres el hijo perdido del gobernador. Si Ana descubre "
@@ -123,6 +127,10 @@ static void on_action(app_cogitador_eye_action_t action, void *ctx)
                                           "¿confiarás en ella?");
         }
         return;
+    }
+    if (action != APP_COGITADOR_EYE_ACTION_ROLE_ROLL) {
+        fprintf(stderr, "cogitador_eye_backend: action %d\n", (int)action);
+        return; /* the turn card hides itself; the hold is device only */
     }
     static const uint16_t crit[] = { 20, 7 };
     static const uint16_t fumble[] = { 1 };

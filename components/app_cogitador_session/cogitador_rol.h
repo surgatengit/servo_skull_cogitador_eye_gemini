@@ -16,11 +16,18 @@ extern "C" {
 #define COGITADOR_ROL_MIN_SIDES  2
 #define COGITADOR_ROL_MAX_SIDES  100
 
-/** Voices offered on screen and to the model (Google Cloud Chirp 3 HD genders). */
+/** Voices offered on screen and to the model (1.7.0: Gemini 4 Live voices). */
 typedef struct {
     const char *name;   /**< Gemini prebuilt voice name */
-    const char *label;  /**< status text (<= 12 chars), e.g. "CHICA FIRME" */
+    const char *label;  /**< status text (<= 12 chars), e.g. "SERENA" */
+    const char *legacy; /**< voice for 3.x Live models, which lack the Gemini 4 library */
 } cogitador_rol_voice_t;
+
+/** Voice used when the stored one is not in the cycle (1.6 voices, USB-set voices). */
+#define COGITADOR_ROL_DEFAULT_VOICE "Sami"
+
+/** Legacy (3.x) voice for `name`: its table entry, or `name` itself when unknown. */
+const char *cogitador_rol_voice_legacy(const char *name);
 
 /** Number of voices in the on-screen cycle. */
 size_t cogitador_rol_voice_count(void);

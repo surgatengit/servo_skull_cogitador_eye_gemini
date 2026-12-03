@@ -684,6 +684,64 @@ En el registro (`iris logs`), busca:
 - `player roll: …` y, justo después o al acabar la respuesta, `notes delivered`;
 - `eye held in role mode; leaving the game`.
 
+### Prueba 15 (pendiente de autorización): 1.7.0, Gemini 4 Live y máster humano por turnos
+
+Antes de instalar, desde el PC y sin tocar el dispositivo:
+`python tools/test_live_setup.py` debe dar «ACEPTADO» para `gemini-4-live` con las voces Sami y
+Brio, `functionDeclarations BLOCKING` y `silenceDurationMs 500`, y para
+`gemini-3.1-flash-live-preview` con Charon.
+
+**Ojo con el modelo guardado en el dispositivo:** si tiene el override `gemini-3.1-flash-live-preview`
+(pruebas 4–5), seguirá usándolo como principal. Para usar el 4, bórralo (escritura en el
+dispositivo, requiere autorización): `python tools/provision_key.py --model ""`. En el arranque
+debe salir `Cogitador M-01 ready (model gemini-4-live, fallback gemini-3.1-flash-live-preview,
+voice Sami, …)`.
+
+En el dispositivo, por orden:
+1. **Co más ágil:** «Hola ESP» y una pregunta. Responde antes que con 1.6 y sin tono lento.
+   La letra del botón de voz es **S** (Sami); al tocarlo pasa a **B** («BRIO · VIVA»).
+2. **Paso al máster:** «Vamos a jugar una partida de rol». Co se despide en una frase, el ojo se
+   pone ámbar (reconexión) y habla **otra persona**: el máster humano, con «2D20» a la derecha y
+   la dirección del móvil abajo. En el registro: `role mode requested`, `reconnecting as the
+   role master`, `notes delivered`.
+3. **Presentaciones:** decidle quiénes sois y a qué queréis jugar (micrófono abierto, como
+   siempre). Reparte fichas y secretos.
+4. **Tiempo para leer:** sin pedir acción, sale el cartel «MIRAD VUESTRAS FICHAS» con «PULSA PARA
+   CONTINUAR» y el ojo cian: el micrófono está cerrado (podéis hablar sin que conteste). Pulsad
+   cuando hayáis leído.
+5. **Turno por jugador:** el máster narra y dice «empieza Ana». Sale «TURNO DE ANA / Esperando la
+   acción de Ana / PULSA Y HABLA». Al pulsar, el ojo se pone rojo y Ana cuenta su acción. El
+   máster responde y dice «continúa» y el siguiente, con su cartel. Nadie más contesta entre
+   medias.
+6. **Acontecimientos:** cuando han actuado todos sale «ACONTECIMIENTOS». Al pulsar, el máster
+   resuelve (puede tirar dados ocultos: `dice (hidden)` en el registro, sin panel en pantalla) y
+   narra cómo cambia todo; luego otra ronda.
+7. **Cartel y dados:** con un cartel en pantalla, toca «2D20»: los dados tapan el cartel y, al
+   desaparecer, el cartel vuelve. El máster usa la tirada.
+8. **Fin:** «Terminemos la partida». El máster narra el final, **guarda** (`game saved`) y sale
+   «FIN DE LA PARTIDA / Partida guardada: … / PULSA PARA SALIR». El modo rol sigue: descargad la
+   partida desde el móvil. Al pulsar el cartel vuelve Co (`end card tapped; leaving role mode`) y
+   la página del móvil se cierra.
+9. Si el máster intenta terminar sin guardar, el registro muestra la respuesta de error de
+   `terminar_partida` y guarda antes de volver a intentarlo.
+10. **Continuar otro día:** «Continúa la partida guardada». Co pasa al máster, que pregunta si
+    continuar; `game loaded (continue)`.
+
+En el registro (`iris logs`), busca además: `card armed (…)`, `waiting for the card: …`,
+`listen card tapped; microphone open`, `continue card tapped`, `game over; end card armed`.
+
+**Resultado de la primera partida (2026-12-04, 1.7.0 inicial):** voces Sami y Brio bien; continuar
+y guardar una partida guardada, bien. Fallos: Sami repetía frases, el título «Leed vuestras fichas y
+vuestro secreto» se cortaba, la segunda ronda empezó sin cartel, el micrófono se quedaba abierto
+muchas veces tras hablar el máster, y la voz se distorsionaba al rato. Corregido en la siguiente
+compilación; para repetir la prueba, deja una captura en directo durante toda la partida:
+`python mosaico.py iris logs --project projects/servocraneo_gemini_direct --timeout 3600`
+y busca `play{underruns=`, `model interrupted`, `model:` (lo que dice el máster) y
+`card armed (0): Os toca` (el máster no pidió turno). Comprueba además:
+- tras cada intervención del máster sale siempre un cartel y el ojo está cian;
+- la voz no se entrecorta en narraciones largas;
+- el título largo de un cartel ocupa dos líneas.
+
 ## 3. Volver al firmware actual (restauración)
 
 **Antes de instalar Cogitador** (en Vibe Mode, en la pantalla del dispositivo):
