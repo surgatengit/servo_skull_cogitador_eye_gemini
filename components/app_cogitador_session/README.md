@@ -15,6 +15,7 @@ supplied by `main`. Depends on `app_audio`, `app_gemini_live`, `app_secrets` and
 | PROCESSING | processing (amber) | on | first input transcription, non-audio model output (search, thinking), speech drained with the turn still open |
 | SPEAKING | speaking (green) | off | first model audio of a turn |
 | ERROR | error (violet) + status | off | no Wi-Fi, no key, repeated link failures |
+| WAITING | idle (cyan) + turn card | off (`audioStreamEnd` sent) | role mode: the master is quiet and a turn card is armed (1.7.0) |
 
 Taps: CLOSED → open; SPEAKING → interrupt (flush playback, drop the rest of
 the turn, listen again); any other state → close. Leaving SPEAKING needs
@@ -49,10 +50,20 @@ closes the conversation and re-arms local listening.
 - UI sink callbacks run on the session task.
 - Silent-model watchdog: after `COGITADOR_SILENT_MODEL_VOICED_FRAMES` voiced uplink frames on a
   connection with no transcription or audio back, reconnect once per boot with the other
-  model (`app_gemini_live_swap_model`). Defaults: primary `gemini-3.1-flash-live-preview`,
-  fallback `gemini-3.8-live`.
-- Persona, voice (`Charon`), language (`es-ES`) and models come from this
+  model (`app_gemini_live_swap_model`). Defaults (1.7.0): primary `gemini-4-live`, fallback
+  `gemini-3.1-flash-live-preview`.
+- Personas, voice (`Sami`), language (`es-ES`), end-of-speech silence and models come from this
   component (Kconfig `COGITADOR_*`); a provisioned model override takes precedence.
+- Two personas (1.7.0), each a fresh Live connection (`app_gemini_live_set_persona`):
+  - **Co** (`CO_PERSONA`, `CO_FUNCTIONS`): every conversation starts here. Brisk delivery, VAD
+    `silenceDurationMs` = `COGITADOR_CO_SILENCE_MS` (500 ms).
+  - **Role master** (`MASTER_PERSONA`, `MASTER_FUNCTIONS`): a human game master, not the
+    servo-skull. VAD silence `COGITADOR_MASTER_SILENCE_MS` (0 = server default, about 800 ms).
+  - Co's `modo_rol` answers «say goodbye in one sentence»; once that is spoken the session
+    disconnects, switches persona, turns role mode on (phone page) and reconnects. At
+    `setupComplete` it sends the kickoff notice (players want to play, phone address, saved game
+    title). The previous conversation is lost on purpose.
+  - Closing the conversation (end card, hold, idle, error) always returns to Co.
 - Gallery (1.5.0):
   - Stills are saved with `app_photos` after each `capturar_imagen`, and the photo count is pushed to
     the UI sink (`set_photo_count`).
@@ -80,28 +91,54 @@ closes the conversation and re-arms local listening.
     - 1–10 dice of 2–100 sides; each die comes from `esp_random()` with rejection sampling.
   - `tirar_dados(modo, cantidad, caras, exito_con)`: the master's roll. It is shown with
     `show_roll`, and the response is JSON for the mode (results, total, percentage or successes).
+    The master's version adds `secreta`: a hidden roll for events the players must not see (not
+    shown on screen).
   - `preparar_tirada(modo, cantidad, caras, exito_con)` (role mode only): what the dice badge
     rolls from now on, e.g. one d10 per skill point. The badge label follows («2D20», «D%»,
     «6D10»). Every game starts with 2d20 `suma`.
-  - `cambiar_voz(voz)`: one of Charon, Algenib, Kore or Sulafat (genders from Google Cloud
-    Chirp 3 HD).
+  - `cambiar_voz(voz)` (Co only): Sami or Brio, the two free-tier Gemini 4 Live voices chosen by
+    the owner. Both exist only in the Gemini 4 library: on 3.x fallback models the setup uses
+    Charon instead (`legacy` column of `cogitador_rol.c`). A stored 1.6 voice (Charon, Kore…)
+    falls back to Sami.
     - The voice is stored in NVS.
     - When the reply has been spoken, the session reconnects with the new voice. It is a fresh
       session, so the context is lost.
-  - Voice badge (`app_cogitador_session_action(VOICE_NEXT)`): cycles the four voices.
-    - With the conversation closed, the voice applies at once and the status shows «KORE · CHICA
-      FIRME».
-    - During a conversation it applies when the conversation closes («PRÓXIMA VOZ: KORE»).
-  - `modo_rol(activar)`:
+  - Voice badge (`app_cogitador_session_action(VOICE_NEXT)`): cycles the two voices.
+    - With the conversation closed, the voice applies at once and the status shows «BRIO · VIVA».
+    - During a conversation it applies when the conversation closes («PRÓXIMA VOZ: BRIO»).
+  - `modo_rol()` (Co): hands over to the role master (see personas above). In role mode:
     - role badge on;
-    - idle timeout `COGITADOR_ROLE_IDLE_TIMEOUT_S` (180 s);
+    - idle timeout `COGITADOR_ROLE_IDLE_TIMEOUT_S` (180 s) while LISTENING; WAITING never times
+      out;
     - phone page started (`app_rol_web`), with its address on the status line;
     - closing the conversation ends role mode;
     - a tap only interrupts the master: while listening it shows «MANTÉN PARA SALIR». Holding the
-      eye ~1.5 s (`APP_COGITADOR_SESSION_ACTION_CLOSE_HOLD`) or asking the master to end the game leaves
-      it.
-    - the response carries the phone address, lobby instructions and, when a game is saved, its
-      title so the master can offer to continue it.
+      eye ~1.5 s (`APP_COGITADOR_SESSION_ACTION_CLOSE_HOLD`) leaves at once.
+  - Turn cards (1.7.0), `pedir_turno(al_pulsar, jugador, titulo, texto)` (master only):
+    - arms a card; when the master is quiet (`turnComplete`, playback drained) the session enters
+      WAITING instead of LISTENING: microphone closed, `audioStreamEnd`, card shown with
+      `show_card(title, text, hint)`. Players can think and talk without being answered;
+    - `escuchar`: a tap opens the microphone (LISTENING) for that player, or for the whole table
+      when no player is given. Default texts «Turno de Ana» / «Esperando la acción de Ana»,
+      hint «PULSA Y HABLA»;
+    - `continuar`: a tap sends «Aviso de Co…: los jugadores han pulsado el cartel «…»: continúa tú.»
+      (sheets read, «Acontecimientos»), hint «PULSA PARA CONTINUAR»;
+    - the master never reopens the microphone by itself (first game, 2026-12-04: it often forgot
+      pedir_turno and the table was answered mid-debate). When it falls quiet without a card,
+      the session arms the generic listen card «Os toca» / «Hablad entre vosotros y pulsad
+      cuando tengáis decisión». Only the start of a connection (the kickoff) listens directly;
+    - with the master persona the microphone stays closed in PROCESSING unless the players were
+      talking (LISTENING → PROCESSING): a tool call or a continue card never opens it, so chatter
+      cannot barge in and make the master start over;
+    - a tap on the eye while WAITING, or a tap that interrupts the master after it armed a card,
+      counts as a tap on the card; a tap that interrupts it with no card opens the microphone;
+    - the title takes up to two lines of 22 columns; the text four of 26;
+    - if the master speaks while WAITING (a phone notice, a player roll), the card hides and comes
+      back when it is quiet again; it survives an automatic reconnect.
+  - `terminar_partida()` (master only): refused until `guardar_partida` succeeded in this game.
+    Then it arms the end card («Fin de la partida», saved title, «PULSA PARA SALIR»). The phone
+    page stays up, so the save can be downloaded, until the players tap it; the tap closes the
+    conversation and returns to Co.
   - `mostrar_secreto(jugador, texto, en_pantalla)`: to that player's phone; if the name has not
     joined yet it waits there for them (`app_rol_web` reserves the name). `en_pantalla=true`, or
     the page being off, shows the screen card (`show_secret`). The response tells the model which.
@@ -112,7 +149,7 @@ closes the conversation and re-arms local listening.
   - `guardar_partida(titulo, juego, resumen)`: the master's summary, the sheets, the secrets and
     the prepared roll, kept in NVS (`app_rol_web_store_game`, one game) and downloadable at
     `/partida`.
-  - `cargar_partida(modo)`: turns role mode on, restores the players on the page (sheets; secrets
+  - `cargar_partida(modo)`: keeps role mode on, restores the players on the page (sheets; secrets
     too with `continuar`, not with `mismos_personajes`) and the prepared roll, and returns the
     whole document to the model (without secrets for `mismos_personajes`).
   - Dice badge (role mode only): the player rolls the prepared roll on the device. The roll is

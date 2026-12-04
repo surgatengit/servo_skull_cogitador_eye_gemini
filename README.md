@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img alt="versión" src="https://img.shields.io/badge/versión-1.6.1-00e5ff?style=flat-square">
+  <img alt="versión" src="https://img.shields.io/badge/versión-1.7.0-00e5ff?style=flat-square">
   <img alt="chip" src="https://img.shields.io/badge/chip-ESP32--S31-ffb300?style=flat-square">
   <img alt="IA" src="https://img.shields.io/badge/IA-Gemini%20Live-00e676?style=flat-square">
   <img alt="palabra" src="https://img.shields.io/badge/«Hola%20ESP»-local%20y%20offline-ff1744?style=flat-square">
@@ -43,7 +43,8 @@
 
 | | Qué hace | Por qué mola |
 |---|---|---|
-| 🎙️ | **Narra e interpreta** | Describe la escena con voz natural y cambia de tono, ritmo y actitud para el villano, el posadero o el monstruo de la cripta. Elige entre **cuatro voces**. |
+| 🎙️ | **Narra e interpreta** | Un máster **humano y cercano**, con énfasis y humor, que cambia de tono, ritmo y actitud para el villano, el posadero o el monstruo de la cripta. |
+| 🃏 | **Turnos con cartel** | El máster dice «empieza Ana» y en pantalla sale **«Turno de Ana»**: el micrófono se cierra y podéis pensar y debatir sin que conteste. Ana pulsa, cuenta su acción y le toca al siguiente. Cuando habéis actuado todos, **«Acontecimientos»**: pulsáis y el máster resuelve, con tiradas ocultas si hace falta. |
 | 🎲 | **Dados reales, sin trampas** | Salen del **generador aleatorio por hardware** del chip, animados en pantalla: **crítico en dorado, pifia en rojo**. Tres sistemas: **suma** (2d20, 3d6…), **porcentaje** (d100 con decenas y unidades) y **reserva** (hasta **10 dados**, contando éxitos). |
 | 👆 | **Tira tú mismo** | El máster prepara tu tirada según tu habilidad y el botón de la pantalla lo dice («2D20», «D%», «6D10»). Tocas, ruedan los dados y el máster lo recibe al instante, aunque esté hablando. |
 | 📱 | **Tu móvil, tu secreto** | Cada jugador abre una dirección en su móvil, escribe su nombre y recibe **solo lo suyo**. El secreto sale borroso y solo se lee **manteniendo pulsado**. Sin app y sin cuentas: funciona en la Wi‑Fi de casa. |
@@ -62,18 +63,19 @@
 
 ### 🕹️ Así se juega
 
-1. **«Hola ESP, vamos a jugar a rol».** Cogitador pregunta cuántos sois y a qué queréis jugar (o te propone una aventura corta).
-2. **Sacad los móviles.** Abrid la dirección que sale en la pantalla (`MÓVIL: 192.168.…`), escribid vuestro nombre y esperad a los demás.
-3. **«Ya estamos».** El máster explica las reglas en dos frases, crea vuestros personajes y os manda la ficha y un secreto a cada uno.
-4. **Jugad.** Contad qué hacéis; cuando algo es arriesgado, el máster tira o te prepara la tirada para que **toques el botón de dados**.
-5. **«Guarda la partida».** Y la próxima vez: «vamos a jugar a rol» → «continuar».
+1. **«Hola ESP, vamos a jugar a rol».** Co se despide y entra el **máster**, otra voz y otra personalidad. Os pregunta quiénes sois y a qué queréis jugar (o propone una aventura corta).
+2. **Sacad los móviles.** Abrid la dirección que sale en la pantalla (`MÓVIL: 192.168.…`) y escribid vuestro nombre.
+3. **Fichas y secretos.** El máster crea vuestros personajes y os manda a cada uno su ficha y un secreto. Sale el cartel **«Mirad vuestras fichas»**: leed con calma y pulsadlo cuando estéis listos.
+4. **La aventura empieza** con una presentación: dónde estáis, quiénes sois y qué os obliga a actuar.
+5. **Turnos con cartel.** Cuando el máster calla, el micrófono se cierra y sale un cartel, por ejemplo **«Turno de Ana»**. Podéis hablar entre vosotros sin que conteste; Ana pulsa el cartel y cuenta su acción. Cuando habéis actuado todos, **«Acontecimientos»**. Si algo es arriesgado, el máster tira o te prepara la tirada para que **toques el botón de dados**.
+6. **Final.** Al terminar, el máster guarda la partida y sale **«Fin de la partida»**: descargadla desde el móvil si queréis y pulsad el cartel para volver con Co. La próxima vez: «vamos a jugar a rol» → «continuar».
 
-Un toque en el ojo solo interrumpe al máster. Para salir de la partida, **mantén el dedo 1,5 s** sobre el ojo o pídeselo.
+Para salir antes de tiempo, **mantén el dedo 1,5 s** sobre el ojo o pídeselo al máster.
 
 > [!IMPORTANT]
-> **RoleMaster está en beta.** Ya se ha probado en el dispositivo: voces, dados en los tres sistemas,
-> secretos en el móvil, la salida manteniendo pulsado y cargar una partida guardada. Viene incluido en
-> el firmware 1.6.1 de la [Guía A](#🅰️-guía-a-tengo-un-esp-mosaico-nuevo-y-quiero-instalar-cogitador).
+> **RoleMaster está en beta.** Ya se ha probado en el dispositivo con varias partidas: voces, dados en
+> los tres sistemas, fichas y secretos en el móvil, turnos con cartel, guardar y cargar. Viene incluido en
+> el firmware 1.7.0 de la [Guía A](#🅰️-guía-a-tengo-un-esp-mosaico-nuevo-y-quiero-instalar-cogitador).
 
 ---
 
@@ -119,7 +121,7 @@ foto con su cámara y te la describe.
 | 🔁 | **Robusto** | Reconexión automática, modelo de reserva si el principal falla, avisos claros en pantalla y modo de recuperación siempre disponible. |
 | 🎲 | **Modo rol (RoleMaster, 1.6.0)** | Di «vamos a jugar a rol» y Cogitador hace de **máster**: explica las reglas, crea los personajes, interpreta a cada uno con su propia voz y pide tiradas. Los dados son **reales** (generador aleatorio del chip) y salen animados en pantalla, con crítico y pifia. Sirve para tres tipos de juego: dados que se **suman** (2d20, 3d6), **porcentaje** (d100 con dos d10) y **reserva** (hasta 10 dados contando éxitos). Cada jugador entra desde su **móvil** y ve allí su **ficha** y sus **secretos**; la partida se **guarda** en Cogitador para continuarla otro día, y se puede descargar o subir como archivo. |
 | 🤫 | **Secretos en el móvil** | En modo rol, cada jugador abre en su móvil la dirección que sale en pantalla, escribe su nombre y recibe **solo sus secretos**. Si alguien no tiene móvil, el suyo sale en pantalla hasta que la toca. |
-| 🎙️ | **Cuatro voces** | Charon y Algenib (chico), Kore y Sulafat (chica). Se cambian pidiéndoselo («ponte voz de chica»), tocando el círculo de arriba a la derecha o por USB. |
+| 🎙️ | **Voces de Gemini 4** | Sami (serena) y Brio (más viva), del plan gratuito de Gemini 4 Live. Se cambian pidiéndoselo, tocando el círculo de arriba a la derecha o por USB. Con el modelo de reserva habla con Charon. |
 | 🔎 | **Google Search opcional** | Puede buscar en Google datos recientes (desactivado por defecto: el plan gratuito agota la cuota). |
 | 💸 | **Coste cero para empezar** | Funciona con el **plan gratuito** de Gemini (con sus límites de uso). |
 | 🧪 | **Hecho con rigor** | Tests en PC, simulador de la interfaz, parches documentados y probados en el hardware real, y una copia mínima del BSP oficial que arregla la memoria DMA de la pantalla. |
@@ -184,7 +186,7 @@ git clone https://github.com/surgatengit/servo_skull_cogitador_eye_gemini.git pr
 
 1. Entra en la página de **[Releases](https://github.com/surgatengit/servo_skull_cogitador_eye_gemini/releases/latest)**
    de este repositorio.
-2. Descarga el archivo **`cogitador-m01-v1.6.1.irisfw`**.
+2. Descarga el archivo **`cogitador-m01-v1.7.0.irisfw`**.
 3. Guárdalo dentro de la carpeta `esp-mosaico-vibe\projects\servocraneo_gemini_direct`.
 
 > [!TIP]
@@ -202,7 +204,7 @@ En la pantalla del ESP-Mosaico, entra en **Mis Ideas** y comprueba que aparece *
 2. En PowerShell, dentro de `esp-mosaico-vibe`, ejecuta:
 
 ```powershell
-python mosaico.py iris system-update --bundle projects/servocraneo_gemini_direct/cogitador-m01-v1.6.1.irisfw
+python mosaico.py iris system-update --bundle projects/servocraneo_gemini_direct/cogitador-m01-v1.7.0.irisfw
 ```
 
 3. La primera vez tardará un poco más (descarga sus herramientas). Espera a ver

@@ -38,6 +38,15 @@
 #define ROLE_X1                460
 #define ROLE_Y0                212
 #define ROLE_Y1                268
+/* Turn card (1.7.0), as placed in ui/main.json. */
+#define CARD_X0                60
+#define CARD_X1                420
+#define CARD_Y0                133
+#define CARD_Y1                347
+#define CARD_TITLE_COLUMNS     22
+#define CARD_TITLE_LINES       2
+#define CARD_COLUMNS           26
+#define CARD_LINES             4
 /* Dice panel (ui/main.json "dice"; keep in sync): up to 5 per row. */
 #define DIE_SIZE               64
 #define DIE_GAP                12
@@ -112,6 +121,8 @@ struct app_cogitador_eye {
     bool dice_active;
     volatile int32_t secret_open;   /* set by any task, cleared on the render task */
     volatile int32_t role_mode;     /* set by any task: hold the eye to leave */
+    volatile int32_t card_open;     /* turn card wanted: set by any task */
+    bool card_visible;              /* render task: the card yields to dice/secret/gallery */
     /* Hold on the eye in role mode (render task only: interceptor + timer). */
     bool eye_held;
     bool eye_fired;
@@ -417,7 +428,15 @@ static void animate(esp_gsp_handle_t ui, void *ctx)
         }
     }
     step_dice(eye);
-    if (eye->gallery_open || eye->dice_active || eye->secret_open) {
+    /* The turn card is the last scene object (drawn on top): hide it while the
+     * dice, a secret or the gallery are shown, and bring it back afterwards. */
+    const bool card_wanted = eye->card_open && !eye->dice_active && !eye->secret_open &&
+                             !eye->gallery_open;
+    if (card_wanted != eye->card_visible &&
+            remember(eye, gsp_cogitador_card_set_visible(eye->ui, card_wanted))) {
+        eye->card_visible = card_wanted;
+    }
+    if (eye->gallery_open || eye->dice_active || eye->secret_open || eye->card_open) {
         return; /* covered by an overlay: no eye repaints, less DMA traffic */
     }
     eye->stats.frames++;
@@ -545,7 +564,9 @@ static bool on_input(esp_gsp_handle_t ui, int32_t x, int32_t y, bool pressed, vo
     /* Role mode: a press held on the eye (not on a bezel badge or an overlay)
      * leaves the game; a short tap still interrupts. */
     const bool on_badge = (x >= VOICE_X0 && x < VOICE_X1 && y >= VOICE_Y0 && y < VOICE_Y1) ||
-                          (x >= ROLE_X0 && x < ROLE_X1 && y >= ROLE_Y0 && y < ROLE_Y1);
+                          (x >= ROLE_X0 && x < ROLE_X1 && y >= ROLE_Y0 && y < ROLE_Y1) ||
+                          (eye->card_open && x >= CARD_X0 && x < CARD_X1 && y >= CARD_Y0 &&
+                           y < CARD_Y1);
     const bool eye_free = eye->role_mode && !eye->gallery_open && !eye->dice_active &&
                           !eye->secret_open && !on_badge;
     if (pressed) {
@@ -600,7 +621,18 @@ static bool rol_event(struct app_cogitador_eye *eye, const esp_gsp_event_t *even
         return true;
     }
     app_cogitador_eye_action_t action;
-    if (gsp_cogitador_event_is_voice_next(event)) {
+    if (gsp_cogitador_event_is_card_tap(event)) {
+        if (!eye->card_open || !eye->card_visible) {
+            return true;
+        }
+        /* Hide at once for feedback; the application hides it again (idempotent). */
+        if (remember(eye, gsp_cogitador_card_set_visible(eye->ui, false))) {
+            eye->card_visible = false;
+        }
+        eye->card_open = 0;
+        eye->blink_request = 1;
+        action = APP_COGITADOR_EYE_ACTION_CARD;
+    } else if (gsp_cogitador_event_is_voice_next(event)) {
         action = APP_COGITADOR_EYE_ACTION_VOICE_NEXT;
     } else if (gsp_cogitador_event_is_role_roll(event)) {
         action = APP_COGITADOR_EYE_ACTION_ROLE_ROLL;
@@ -819,6 +851,41 @@ esp_gsp_err_t app_cogitador_eye_show_secret(app_cogitador_eye_handle_t handle, c
     handle->secret_open = 1;
     const esp_gsp_err_t vis = (esp_gsp_err_t)gsp_cogitador_secret_set_visible(handle->ui, true);
     return err != ESP_GSP_OK ? err : (body != ESP_GSP_OK ? body : vis);
+}
+
+esp_gsp_err_t app_cogitador_eye_show_card(app_cogitador_eye_handle_t handle, const char *title,
+                                          const char *text, const char *hint)
+{
+    if (!handle) {
+        return ESP_GSP_ERR_INVALID_ARG;
+    }
+    char clean[SECRET_CAPACITY];
+    char head[(CARD_TITLE_COLUMNS * 2 + 1) * CARD_TITLE_LINES + 1]; /* accents: 2 bytes */
+    char body[SECRET_CAPACITY];
+    char foot[64];
+    secret_text_sanitize(title ? title : "", clean, sizeof(clean), true);
+    secret_text_wrap(clean, CARD_TITLE_COLUMNS, CARD_TITLE_LINES, head, sizeof(head));
+    secret_text_sanitize(text ? text : "", clean, sizeof(clean), false);
+    secret_text_wrap(clean, CARD_COLUMNS, CARD_LINES, body, sizeof(body));
+    secret_text_sanitize(hint ? hint : "", clean, sizeof(clean), true);
+    secret_text_wrap(clean, CARD_TITLE_COLUMNS + 6, 1, foot, sizeof(foot));
+    esp_gsp_err_t err = (esp_gsp_err_t)gsp_cogitador_card_title_set_text(
+        handle->ui, head[0] ? head : " ");
+    const esp_gsp_err_t e2 = (esp_gsp_err_t)gsp_cogitador_card_text_set_text(
+        handle->ui, body[0] ? body : " ");
+    const esp_gsp_err_t e3 = (esp_gsp_err_t)gsp_cogitador_card_hint_set_text(
+        handle->ui, foot[0] ? foot : " ");
+    handle->card_open = 1; /* the render task shows it on its next tick */
+    return err != ESP_GSP_OK ? err : (e2 != ESP_GSP_OK ? e2 : e3);
+}
+
+esp_gsp_err_t app_cogitador_eye_hide_card(app_cogitador_eye_handle_t handle)
+{
+    if (!handle) {
+        return ESP_GSP_ERR_INVALID_ARG;
+    }
+    handle->card_open = 0; /* the render task hides it on its next tick */
+    return ESP_GSP_OK;
 }
 
 esp_gsp_err_t app_cogitador_eye_read(app_cogitador_eye_handle_t handle, app_cogitador_eye_snapshot_t *out_snapshot)

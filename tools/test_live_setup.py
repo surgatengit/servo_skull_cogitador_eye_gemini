@@ -25,16 +25,22 @@ except ImportError:
 
 ENDPOINT = ("wss://generativelanguage.googleapis.com/ws/"
             "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=")
-MODELS = ("gemini-3.1-flash-live-preview", "gemini-3.8-live")
+MODELS = ("gemini-4-live", "gemini-3.1-flash-live-preview")
+# On-screen voices (cogitador_rol.c) and the legacy voice the 3.x fallback uses instead.
+VOICES = {"Sami": "Charon", "Brio": "Charon"}
 
 
-def base_setup(model: str) -> dict:
+def is_legacy(model: str) -> bool:
+    return model.startswith(("gemini-2", "gemini-3"))
+
+
+def base_setup(model: str, voice: str = "Sami") -> dict:
     """Same fields Co sends (app_gemini_live.c, build_setup)."""
     return {
         "model": f"models/{model}",
         "generationConfig": {
             "responseModalities": ["AUDIO"],
-            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Charon"}},
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}},
                              "languageCode": "es-ES"},
         },
         "systemInstruction": {"parts": [{"text": "Eres Cogitador M-01. Responde en español."}]},
@@ -46,37 +52,31 @@ def base_setup(model: str) -> dict:
     }
 
 
-CAPTURE_DECLARATION = {
-    "name": "capturar_imagen",
-    "description": "Toma una fotografía con la cámara de Co y la envía como imagen.",
+DICE_DECLARATION = {
+    "name": "tirar_dados",
+    "description": "Tira dados reales con el generador aleatorio de Co.",
+    "parameters": {"type": "OBJECT", "properties": {"caras": {"type": "INTEGER"}}},
 }
 
 
 def variants(model: str):
-    yield "sin herramientas (control, como 1.1.0)", base_setup(model)
-    s = base_setup(model)
-    s["tools"] = [{"functionDeclarations": [CAPTURE_DECLARATION]}]
-    yield "functionDeclarations capturar_imagen (1.4.0)", s
-    s = base_setup(model)
+    legacy = is_legacy(model)
+    for name in sorted({old if legacy else voice for voice, old in VOICES.items()}):
+        yield f"voz {name}", base_setup(model, name)
+    if not legacy:
+        yield "voz Charon (1.6)", base_setup(model, "Charon")
+    s = base_setup(model, "Charon" if legacy else "Sami")
+    decl = dict(DICE_DECLARATION)
+    if not legacy:
+        decl["behavior"] = "BLOCKING"
+    s["tools"] = [{"functionDeclarations": [decl]}]
+    yield "functionDeclarations" + ("" if legacy else " BLOCKING"), s
+    s = base_setup(model, "Charon" if legacy else "Sami")
+    s["realtimeInputConfig"]["automaticActivityDetection"]["silenceDurationMs"] = 500
+    yield "silenceDurationMs 500", s
+    s = base_setup(model, "Charon" if legacy else "Sami")
     s["tools"] = [{"googleSearch": {}}]
-    yield "tools googleSearch (como 1.2.0)", s
-    s = base_setup(model)
-    s["tools"] = [{"google_search": {}}]
-    yield "tools google_search", s
-    s = base_setup(model)
-    s["tools"] = [{"googleSearch": {}}]
-    del s["generationConfig"]["speechConfig"]["languageCode"]
-    yield "googleSearch sin languageCode", s
-    s = base_setup(model)
-    s["tools"] = [{"googleSearch": {}}]
-    for field in ("inputAudioTranscription", "outputAudioTranscription"):
-        del s[field]
-    yield "googleSearch sin transcripciones", s
-    s = base_setup(model)
-    s["tools"] = [{"googleSearch": {}}]
-    for field in ("contextWindowCompression", "sessionResumption"):
-        del s[field]
-    yield "googleSearch sin compresión ni reanudación", s
+    yield "tools googleSearch", s
 
 
 def try_setup(key: str, setup: dict) -> str:

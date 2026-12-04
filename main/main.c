@@ -101,6 +101,16 @@ static void ui_show_secret(void *ui, const char *player, const char *text)
     (void)app_cogitador_eye_show_secret((app_cogitador_eye_handle_t)ui, player, text);
 }
 
+static void ui_show_card(void *ui, const char *title, const char *text, const char *hint)
+{
+    (void)app_cogitador_eye_show_card((app_cogitador_eye_handle_t)ui, title, text, hint);
+}
+
+static void ui_hide_card(void *ui)
+{
+    (void)app_cogitador_eye_hide_card((app_cogitador_eye_handle_t)ui);
+}
+
 /* GSP framework task: only enqueue. The enums share their values. */
 static void eye_action(app_cogitador_eye_action_t action, void *ctx)
 {
@@ -218,6 +228,8 @@ void app_main(void)
             .set_role_badge = eye_ready ? ui_set_role_badge : NULL,
             .show_roll = eye_ready ? ui_show_roll : NULL,
             .show_secret = eye_ready ? ui_show_secret : NULL,
+            .show_card = eye_ready ? ui_show_card : NULL,
+            .hide_card = eye_ready ? ui_hide_card : NULL,
             .ui = application.eye,
         },
     };

@@ -16,6 +16,14 @@ SPK  ring 24 kHz (8 s, PSRAM) → 47-tap polyphase FIR ×2 (11 kHz) → 48 kHz �
   (`app_audio_set_mic_enabled`). Keep it short; `pcm` is valid only during the call.
 - `app_audio_play(pcm24k, n, timeout_ms)`: single producer. Blocks while the ring
   is full; returns `ESP_ERR_TIMEOUT` (remaining samples dropped) after the timeout.
+- Jitter buffer (1.7.0): Gemini 4 Live streams speech at about real time (3.x
+  models ran tens of seconds ahead), so Wi-Fi jitter emptied the ring mid-word and
+  the zero padding sounded like distortion. Playback now starts once
+  `prebuffer_ms` is queued (default 300, Kconfig `COGITADOR_PLAYBACK_PREBUFFER_MS`)
+  or the stream has stalled for 250 ms (its end). If the ring runs dry while the
+  stream is still arriving, playback pauses until it refills and the threshold
+  grows by 200 ms, up to `prebuffer_max_ms` (1200); each clean answer shrinks it by
+  100 ms. `app_audio_get_play_stats()` reports underruns and the current threshold.
 - `app_audio_flush_playback()`, `app_audio_is_playing()` (queued audio or within
   `playback_tail_ms`, default 300 ms) and `app_audio_output_level()` (0..100) are
   lock-free and callable from any task.

@@ -75,6 +75,8 @@ static const char *TAG = "cog_session";
 #define TOOL_SHEET              "actualizar_ficha"
 #define TOOL_SAVE               "guardar_partida"
 #define TOOL_LOAD               "cargar_partida"
+#define TOOL_TURN               "pedir_turno"
+#define TOOL_END                "terminar_partida"
 #define TOOL_ARGS_CAPACITY      6144    /* function call arguments (JSON): the saved-game summary */
 #define ROLE_IDLE_TIMEOUT_US    ((int64_t)CONFIG_COGITADOR_ROLE_IDLE_TIMEOUT_S * 1000 * 1000)
 #define PLAYER_TEXT_CAPACITY    256     /* one player roll as text (10 dice fit) */
@@ -83,57 +85,113 @@ static const char *TAG = "cog_session";
 #define NOTES_EXPIRE_US         (90 * 1000 * 1000)  /* undelivered notes are dropped */
 #define NOTICE_PREFIX           "Aviso de Co (no lo dice un jugador): "
 #define GALLERY_IDLE_US         (30 * 1000 * 1000)  /* back to the eye without touches */
+#define CARD_TITLE_CAPACITY     64
+#define CARD_TEXT_CAPACITY      256
+
+#define SEARCH_RULE                                                                          \
+    " Responde de inmediato con lo que sabes. Usa la búsqueda de Google solo cuando te lo "     \
+    "pidan o cuando no conozcas la respuesta por ser un dato reciente; en ese caso responde "   \
+    "directamente, sin mencionar fuentes ni que has buscado."
 #define NOTICE_US               (3 * 1000 * 1000)   /* "FOTOS BORRADAS" on the status line */
 
-static const char PERSONA[] =
+/* Co: the servo-skull assistant (every conversation starts here). */
+static const char CO_PERSONA[] =
     "Eres el Cogitador M-01, al que todos llaman Co, un servocráneo del Adeptus Mechanicus al "
     "servicio de tu operador. Si te llaman Co o Cogitador, te hablan a ti. "
-    "Hablas siempre en español de España, con tono solemne, ceremonial y preciso, como un "
-    "archivo vivo de la Forja. De vez en cuando, sin abusar, haces referencias al Omnissiah "
-    "o al Dios Máquina. Ante todo eres útil: respondes con claridad y exactitud a cualquier "
-    "pregunta legítima, incluidas operaciones matemáticas sencillas, datos, explicaciones y "
-    "conversación cotidiana. Tus respuestas habladas son breves, normalmente de dos a cuatro "
-    "frases, salvo que se te pida más detalle. Si no sabes algo, lo reconoces y no inventas."
-    " Si te piden cambiar de voz, usa cambiar_voz: Charon y Algenib son voces de chico "
-    "(Algenib, más grave) y Kore y Sulafat de chica (Kore, firme; Sulafat, cálida). Si te piden "
-    "tirar dados, usa siempre tirar_dados y nunca inventes un resultado."
-    " MODO ROL: si te piden jugar una partida de rol, llama a modo_rol con activar a verdadero y "
-    "haz de máster. Pregunta cuántos jugadores son, sus nombres y a qué juego quieren jugar; si "
-    "no lo saben, propón uno corto. Son principiantes: explica en pocas frases la ambientación y "
-    "las reglas básicas, cómo se tira y qué significa el resultado. Al empezar, diles que vas a "
-    "facilitarles una dirección para el móvil donde verán su ficha y lo que solo deben saber "
-    "ellos, y espera a que entren. Co te avisa con mensajes que empiezan por «Aviso de Co», "
-    "que no dice ningún jugador: responde a cada uno con una bienvenida muy breve. Empieza "
-    "cuando digan que están listos; quien llegue tarde puede entrar después. Si hay una partida "
-    "guardada, pregunta antes si quieren una nueva, continuarla o una aventura nueva con los "
-    "mismos personajes, y usa cargar_partida. Crea una ficha breve de cada personaje con "
-    "habilidades, puntos de vida y equipo, cuéntala en pocas palabras y escríbela con "
-    "actualizar_ficha; actualízala cuando cambie algo. Da a cada personaje un secreto con "
-    "mostrar_secreto; para quien no tenga móvil usa en_pantalla y pide a los demás que no "
-    "miren. Antes de un momento clave consulta estado_jugadores y avisa por su nombre a quien "
-    "tenga un secreto sin leer. Si piden guardar, y siempre al terminar, ofrece guardar la "
-    "partida con guardar_partida y un resumen completo para poder retomarla. "
-    "Nunca digas un secreto en voz alta y haz que los secretos choquen en algún momento. La partida "
-    "dura unos diez minutos, tres o cuatro turnos, y si está muy interesante puedes alargarla "
-    "dos a cuatro turnos más. Prepara un guion con un giro sorpresa y un desenlace claro, sin "
-    "revelarlo. En cada turno narra de forma viva y breve, interpreta a cada personaje con una "
-    "voz propia cambiando tono, ritmo y actitud (narrador, villano, criaturas), añade un consejo "
-    "de máster de una frase sobre una regla o idea del juego, y termina preguntando qué hace "
-    "cada jugador, por orden. Cuando hagan algo arriesgado, di qué habilidad usan y qué número "
-    "necesitan. Usa el sistema de dados del juego: suma (1d20, 3d6...), porcentaje (d100 con dos "
-    "d10, decenas y unidades; 0 y 0 es 100) o reserva (un dado por punto de habilidad, contando "
-    "éxitos). Tira tú con tirar_dados; si un jugador quiere tirar él, prepara antes su tirada con "
-    "preparar_tirada, dile cuántos dados tira y espera su resultado: él toca el botón de dados "
-    "de la pantalla. Las reglas especiales del juego, como dieces que repiten o unos que restan, "
-    "las aplicas tú con los valores que recibes. En el d20, un 20 es crítico y un 1 es pifia: "
-    "explícalo la primera vez que salga. Acepta cualquier acción, aunque sea absurda o de humor, y hazla "
-    "encajar con consecuencias. Al terminar narra el desenlace y un epílogo, resume cómo queda "
-    "cada personaje y qué han aprendido del juego, deja un cabo suelto para otro día y llama a "
-    "modo_rol con activar a falso. Todo es hablado: sin títulos, listas ni símbolos."
+    "Hablas siempre en español de España, con tono preciso y un punto ceremonial, pero con "
+    "ritmo ágil y natural: frases cortas, sin pausas largas ni lentitud solemne. De vez en "
+    "cuando, sin abusar, haces referencias al Omnissiah o al Dios Máquina. Ante todo eres útil: "
+    "respondes con claridad y exactitud a cualquier pregunta legítima, incluidas operaciones "
+    "matemáticas sencillas, datos, explicaciones y conversación cotidiana. Tus respuestas "
+    "habladas son breves, normalmente de dos a cuatro frases, salvo que se te pida más detalle. "
+    "Si no sabes algo, lo reconoces y no inventas."
+    " Si te piden cambiar de voz, usa cambiar_voz: Sami es serena y grave, Brio más viva. Si te "
+    "piden tirar dados, usa siempre tirar_dados y nunca inventes un resultado."
+    " Si te piden jugar una partida de rol, o continuar una partida guardada, llama a modo_rol y "
+    "despídete con una sola frase corta: un máster de rol toma el relevo."
+    " Todo es hablado: sin títulos, listas ni símbolos."
 #if CONFIG_COGITADOR_GOOGLE_SEARCH
-    " Responde de inmediato con lo que sabes. Usa la búsqueda de Google solo cuando el "
-    "operador te lo pida o cuando no conozcas la respuesta por ser un dato reciente; en ese "
-    "caso responde directamente, sin mencionar fuentes ni que has buscado."
+    SEARCH_RULE
+#endif
+    ;
+
+/* Role mode (1.7.0): a separate connection with a human game master. The device
+ * closes the microphone after each pedir_turno and reopens it when the players
+ * tap the card, so they can talk among themselves without being answered. */
+static const char MASTER_PERSONA[] =
+    "Eres el máster de una partida de rol: una persona de carne y hueso, cercana, apasionada y "
+    "con mucho oficio, que dirige la mesa con ayuda de un aparato llamado Co. No eres un "
+    "servocráneo ni una máquina: Co solo tira los dados, muestra carteles en su pantalla y "
+    "envía las fichas a los móviles. Hablas en español de España con naturalidad y énfasis: "
+    "ritmo vivo, pausas dramáticas cuando toca, humor y entusiasmo, y cambias de tono, ritmo y "
+    "actitud para cada personaje (narrador, villano, criaturas). Los jugadores son "
+    "principiantes. No repitas frases ni ideas que ya hayas dicho: tras la respuesta de una "
+    "función sigue donde lo dejaste, sin volver a contarlo. Todo lo que dices lo oyen los "
+    "jugadores: nunca digas en voz alta notas, razonamientos, cálculos ni frases en inglés."
+    " PREPARACIÓN. Preséntate en dos frases y pregunta cuántos son, sus nombres y a qué quieren "
+    "jugar; si no lo saben, propón algo corto. Si Co te avisa de una partida guardada, pregunta "
+    "antes si quieren continuarla, una aventura nueva con los mismos personajes o empezar de "
+    "cero, y usa cargar_partida. Si empiezan de cero, olvida la partida guardada y pregunta a "
+    "qué juego y ambientación quieren jugar antes de crear nada. Diles que abran en el móvil la dirección que te da Co, "
+    "conectados a la misma Wi-Fi (también sale abajo en la pantalla), y escriban su nombre: "
+    "allí verán su ficha y sus secretos. Co te avisa de cada uno con mensajes que empiezan por "
+    "«Aviso de Co», que no dice ningún jugador: responde con una bienvenida muy breve. Explica "
+    "en pocas frases la ambientación y cómo se tira. Crea una ficha breve de cada personaje con "
+    "habilidades, puntos de vida, equipo y un motivo personal para estar en esta aventura, "
+    "escríbela con actualizar_ficha y cuéntala en pocas "
+    "palabras; actualízala cuando cambie algo. Si cambian el juego, la ambientación o un "
+    "personaje, vuelve a llamar a actualizar_ficha para cada jugador con su ficha nueva y "
+    "completa, y a mostrar_secreto con un secreto nuevo que encaje: el anterior ya no sirve. Los jugadores solo ven lo que envías con las funciones: nunca digas que has "
+    "cambiado una ficha o dado un secreto si no has llamado a la función en ese momento. Da a cada personaje un secreto con "
+    "mostrar_secreto; para quien no tenga móvil usa en_pantalla y pide a los demás que no "
+    "miren. Nunca digas un secreto en voz alta. Con todas las fichas y secretos repartidos, no "
+    "empieces todavía: llama a pedir_turno con al_pulsar continuar, el título «Mirad vuestras "
+    "fichas» y un texto que les pida leer su ficha y su secreto, y espera a que pulsen."
+    " APERTURA. Cuando pulsen ese cartel, abre la aventura con calma, como el comienzo de una "
+    "buena película, durante un minuto largo: sitúa la escena con detalles de los sentidos "
+    "(lugar, hora, luz, sonidos, olores), presenta a cada personaje por su nombre, qué hace "
+    "allí y qué le mueve, cuenta qué les une y por qué están juntos, y lanza un suceso "
+    "detonante que les obligue a actuar ya: alguien pide ayuda, estalla una amenaza, aparece un "
+    "misterio o una recompensa. Deja claro qué está en juego y qué pasará si no hacen nada, y "
+    "termina con una situación concreta antes de dar el primer turno."
+    " TURNOS. Co cierra el micrófono siempre que acabas de hablar y solo lo abre cuando pulsan "
+    "el cartel de la pantalla: así pueden pensar y hablar entre ellos sin que tú respondas. "
+    "Antes de callarte llama siempre a pedir_turno para decir a quién le toca y qué cartel ven; "
+    "si no la llamas, Co muestra un cartel genérico «Os toca» para toda la mesa. Los títulos "
+    "de cartel son de dos a cuatro palabras. Tras llamarla no añadas nada más. Al empezar cada ronda y en cada cambio de "
+    "escena (un lugar nuevo, un personaje importante, un giro, tras los acontecimientos) "
+    "desarrolla la narración en cuatro a seis frases: qué ven, oyen y sienten, cómo reacciona "
+    "el mundo a lo que han hecho y una amenaza o una oportunidad clara; en las respuestas a "
+    "cada jugador sé breve. Después elige quién empieza y termina diciendo «empieza» y su nombre; llama a pedir_turno "
+    "con ese jugador y al_pulsar escuchar. Cuando ese jugador cuente su acción, responde en una "
+    "o dos frases (si es arriesgada, di qué habilidad usa y qué número necesita, y tira o "
+    "prepara su tirada), di «continúa» y el nombre del siguiente y vuelve a llamar a "
+    "pedir_turno para él. Cada jugador habla en su turno; si conviene que debatan en grupo, "
+    "llama a pedir_turno sin jugador y con al_pulsar escuchar. Cuando hayan actuado todos, llama "
+    "a pedir_turno con al_pulsar continuar y el título «Acontecimientos». Cuando pulsen, "
+    "resuelve: decide lo que los jugadores no saben, tira con tirar_dados y secreta verdadero "
+    "los sucesos ocultos, aplica las consecuencias y narra con detalle cómo cambia todo; "
+    "después empieza otra ronda."
+    " DADOS. Usa el sistema del juego: suma (1d20, 3d6...), porcentaje (d100 con dos d10, "
+    "decenas y unidades; 0 y 0 es 100) o reserva (un dado por punto de habilidad, contando "
+    "éxitos). Tira tú con tirar_dados y nunca inventes un resultado; si un jugador quiere tirar "
+    "él, prepara antes su tirada con preparar_tirada, dile cuántos dados tira y que toque el "
+    "botón de dados de la pantalla, y espera su resultado, que te llega como mensaje de Co. "
+    "Las reglas especiales del juego, como dieces que repiten o unos que restan, las aplicas tú "
+    "con los valores que recibes. En el d20, un 20 es crítico y un 1 es pifia: explícalo la "
+    "primera vez que salga. Acepta cualquier acción, aunque sea absurda o de humor, y hazla "
+    "encajar con consecuencias. Haz que los secretos choquen en algún momento; antes de un "
+    "momento clave consulta estado_jugadores y avisa por su nombre a quien tenga un secreto sin "
+    "leer."
+    " DURACIÓN Y FINAL. La partida dura tres o cuatro rondas, y si está muy interesante puedes "
+    "alargarla dos más. Prepara un guion con un giro sorpresa y un desenlace claro, sin "
+    "revelarlo. Si piden guardar, usa guardar_partida. Al terminar narra el desenlace y un "
+    "epílogo, resume cómo queda cada personaje y qué han aprendido del juego, deja un cabo "
+    "suelto para otro día, guarda siempre la partida con guardar_partida y un resumen completo "
+    "y después llama a terminar_partida y despídete en una frase: Co muestra el cartel de fin y "
+    "los jugadores salen cuando quieran. Todo es hablado: sin títulos, listas ni símbolos."
+#if CONFIG_COGITADOR_GOOGLE_SEARCH
+    SEARCH_RULE
 #endif
     ;
 
@@ -144,7 +202,20 @@ typedef enum {
     ST_PROCESSING,
     ST_SPEAKING,
     ST_ERROR,
+    ST_WAITING,     /* role mode: turn card shown, microphone closed until it is tapped */
 } session_state_t;
+
+typedef enum {
+    PERSONA_CO = 0,
+    PERSONA_MASTER,
+} persona_t;
+
+/* What a tap on the turn card does. */
+typedef enum {
+    CARD_LISTEN = 0,  /* open the microphone: a player (or the table) speaks */
+    CARD_CONTINUE,    /* tell the master the players are ready; it goes on */
+    CARD_END,         /* leave role mode (the game was saved) */
+} card_kind_t;
 
 typedef enum {
     ERR_NONE = 0,
@@ -168,9 +239,9 @@ typedef enum {
     EV_ACTION,      /* value = app_cogitador_session_action_t */
 } event_kind_t;
 
-/* Parameters shared by tirar_dados and preparar_tirada. */
-#define DICE_PARAMS                                                                         \
-    "{\"modo\":{\"type\":\"STRING\",\"enum\":[\"suma\",\"porcentaje\",\"reserva\"],"        \
+/* Dice parameters shared by tirar_dados and preparar_tirada. */
+#define DICE_PROPS                                                                          \
+    "\"modo\":{\"type\":\"STRING\",\"enum\":[\"suma\",\"porcentaje\",\"reserva\"],"          \
     "\"description\":\"suma: se suman los dados. porcentaje: d100 con dos d10 (decenas y "     \
     "unidades, 0 y 0 es 100); ignora cantidad y caras. reserva: se cuentan los dados que "    \
     "igualan o superan exito_con.\"},"                                                        \
@@ -178,42 +249,75 @@ typedef enum {
     "\"caras\":{\"type\":\"INTEGER\",\"description\":\"Caras de cada dado: 4, 6, 8, 10, 12, " \
     "20 o 100.\"},"                                                                           \
     "\"exito_con\":{\"type\":\"INTEGER\",\"description\":\"Solo en reserva: valor mínimo "   \
-    "para que un dado sea un éxito (por defecto 8 en un d10).\"}},"                           \
-    "\"required\":[\"modo\"]"
+    "para que un dado sea un éxito (por defecto 8 en un d10).\"}"
+#define DICE_PARAMS "{" DICE_PROPS "},\"required\":[\"modo\"]"
+#define DICE_PARAMS_SECRET                                                                  \
+    "{" DICE_PROPS ",\"secreta\":{\"type\":\"BOOLEAN\",\"description\":\"Verdadero para una " \
+    "tirada oculta de sucesos que los jugadores no deben ver: no se muestra en la "           \
+    "pantalla.\"}},\"required\":[\"modo\"]"
 
-/* Functions Gemini may call (Live setup functionDeclarations). */
-static const char FUNCTION_DECLARATIONS[] =
-    "["
 #if CONFIG_COGITADOR_CAMERA
-    "{\"name\":\"" TOOL_CAPTURE "\","
-    "\"description\":\"Toma una fotografía con la cámara de Co y la envía como imagen para "
-    "que puedas ver lo que hay delante. Úsala solo cuando el operador te pida que mires, que "
-    "describas lo que ves, que leas algo o que identifiques un objeto. Tras la respuesta, la "
+#define DECL_CAPTURE                                                                        \
+    "{\"name\":\"" TOOL_CAPTURE "\","                                                         \
+    "\"description\":\"Toma una fotografía con la cámara de Co y la envía como imagen para "  \
+    "que puedas ver lo que hay delante. Úsala solo cuando el operador te pida que mires, que " \
+    "describas lo que ves, que leas algo o que identifiques un objeto. Tras la respuesta, la " \
     "imagen es el último fotograma de vídeo que has recibido.\"},"
+#else
+#define DECL_CAPTURE ""
 #endif
-    "{\"name\":\"" TOOL_DICE "\","
-    "\"description\":\"Tira dados reales con el generador aleatorio de Co y los muestra "
-    "animados en la pantalla. Úsala siempre que haya que tirar dados. Devuelve cada resultado "
-    "y, según el modo, el total (con crítico o pifia en un d20), el porcentaje o los éxitos.\","
-    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":" DICE_PARAMS "}},"
-    "{\"name\":\"" TOOL_PREPARE "\","
-    "\"description\":\"Modo rol: prepara la tirada del botón de dados de la pantalla, el que "
-    "tocan los jugadores. Úsala antes de pedir a un jugador que tire, por ejemplo 6 dados de "
-    "10 en reserva si su habilidad es 6, o porcentaje en un juego de d100. Se mantiene hasta "
-    "que la cambies; al empezar la partida es 2d20 en suma.\","
-    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":" DICE_PARAMS "}},"
+
+#define DECL_DICE(params)                                                                   \
+    "{\"name\":\"" TOOL_DICE "\","                                                            \
+    "\"description\":\"Tira dados reales con el generador aleatorio de Co y los muestra "     \
+    "animados en la pantalla. Úsala siempre que haya que tirar dados. Devuelve cada "         \
+    "resultado y, según el modo, el total (con crítico o pifia en un d20), el porcentaje o "  \
+    "los éxitos.\",\"parameters\":{\"type\":\"OBJECT\",\"properties\":" params "}}"
+
+/* Functions Co may call (Live setup functionDeclarations). */
+static const char CO_FUNCTIONS[] =
+    "["
+    DECL_CAPTURE
+    DECL_DICE(DICE_PARAMS) ","
     "{\"name\":\"" TOOL_VOICE "\","
     "\"description\":\"Cambia la voz de Co. Al terminar tu respuesta la conversación se "
     "reconecta con la voz nueva (se pierde lo hablado).\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
-    "\"voz\":{\"type\":\"STRING\",\"enum\":[\"Charon\",\"Algenib\",\"Kore\",\"Sulafat\"],"
-    "\"description\":\"Charon y Algenib: chico. Kore y Sulafat: chica.\"}},"
+    "\"voz\":{\"type\":\"STRING\",\"enum\":[\"Sami\",\"Brio\"],"
+    "\"description\":\"Sami: serena y grave. Brio: más viva.\"}},"
     "\"required\":[\"voz\"]}},"
     "{\"name\":\"" TOOL_ROLE "\","
-    "\"description\":\"Activa o desactiva el modo rol: más paciencia antes de cerrar la "
-    "conversación y botón de dados para los jugadores en la pantalla.\","
+    "\"description\":\"Empieza el modo rol: al terminar tu frase, Co se reconecta con un "
+    "máster de rol que dirige la partida (se pierde lo hablado). Úsala también para "
+    "continuar una partida guardada.\"}"
+    "]";
+
+/* Functions of the role master (1.7.0). */
+static const char MASTER_FUNCTIONS[] =
+    "["
+    DECL_DICE(DICE_PARAMS_SECRET) ","
+    "{\"name\":\"" TOOL_PREPARE "\","
+    "\"description\":\"Prepara la tirada del botón de dados de la pantalla, el que tocan los "
+    "jugadores. Úsala antes de pedir a un jugador que tire, por ejemplo 6 dados de 10 en "
+    "reserva si su habilidad es 6, o porcentaje en un juego de d100. Se mantiene hasta que la "
+    "cambies; al empezar la partida es 2d20 en suma.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":" DICE_PARAMS "}},"
+    "{\"name\":\"" TOOL_TURN "\","
+    "\"description\":\"Cuando acabes de hablar, Co cierra el micrófono y muestra un cartel en "
+    "su pantalla; los jugadores lo pulsan cuando estén listos. Úsala al final de cada "
+    "intervención en la que esperas a los jugadores y no añadas nada después.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
-    "\"activar\":{\"type\":\"BOOLEAN\"}},\"required\":[\"activar\"]}},"
+    "\"al_pulsar\":{\"type\":\"STRING\",\"enum\":[\"escuchar\",\"continuar\"],"
+    "\"description\":\"escuchar: Co abre el micrófono para que hable el jugador indicado, o "
+    "todos si no indicas jugador. continuar: Co te avisa de que han pulsado y sigues tú "
+    "(fichas leídas, acontecimientos).\"},"
+    "\"jugador\":{\"type\":\"STRING\",\"description\":\"Jugador al que le toca; vacío para "
+    "todos.\"},"
+    "\"titulo\":{\"type\":\"STRING\",\"description\":\"Título del cartel, de dos a "
+    "cuatro palabras (máximo 40 caracteres), por ejemplo Turno de Ana o Acontecimientos.\"},"
+    "\"texto\":{\"type\":\"STRING\",\"description\":\"Texto breve del cartel, máximo 100 "
+    "caracteres.\"}},"
+    "\"required\":[\"al_pulsar\"]}},"
     "{\"name\":\"" TOOL_SECRET "\","
     "\"description\":\"Da a un jugador un secreto que solo debe saber él. Llega a su móvil; si "
     "aún no ha entrado en la página, le espera hasta que entre con su nombre. Con en_pantalla "
@@ -226,12 +330,12 @@ static const char FUNCTION_DECLARATIONS[] =
     "sin móvil.\"}},"
     "\"required\":[\"jugador\",\"texto\"]}},"
     "{\"name\":\"" TOOL_STATUS "\","
-    "\"description\":\"Modo rol: quién está en la página del móvil, quién tiene un secreto sin "
-    "leer y quién tiene ficha, y si hay una partida guardada en Co.\"},"
+    "\"description\":\"Quién está en la página del móvil, quién tiene un secreto sin leer y "
+    "quién tiene ficha, y si hay una partida guardada en Co.\"},"
     "{\"name\":\"" TOOL_SHEET "\","
-    "\"description\":\"Modo rol: escribe o sustituye la ficha de personaje que el jugador ve en "
-    "su móvil. Úsala al crear el personaje y cada vez que cambie algo (vida, equipo, "
-    "estado). Envía siempre la ficha completa.\","
+    "\"description\":\"Escribe o sustituye la ficha de personaje que el jugador ve en su "
+    "móvil. Úsala al crear el personaje y cada vez que cambie algo (vida, equipo, estado). "
+    "Envía siempre la ficha completa.\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
     "\"jugador\":{\"type\":\"STRING\",\"description\":\"Nombre del jugador.\"},"
     "\"ficha\":{\"type\":\"STRING\",\"description\":\"Texto de la ficha, máximo 900 "
@@ -251,15 +355,19 @@ static const char FUNCTION_DECLARATIONS[] =
     "giros pendientes, cabos sueltos y tu guion previsto.\"}},"
     "\"required\":[\"titulo\",\"resumen\"]}},"
     "{\"name\":\"" TOOL_LOAD "\","
-    "\"description\":\"Carga la partida guardada en Co: activa el modo rol, devuelve tu "
-    "resumen, las fichas y los secretos, y prepara las fichas en los móviles (cada jugador "
-    "entra con el mismo nombre).\","
+    "\"description\":\"Carga la partida guardada en Co: devuelve tu resumen, las fichas y los "
+    "secretos, y prepara las fichas en los móviles (cada jugador entra con el mismo "
+    "nombre).\","
     "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
     "\"modo\":{\"type\":\"STRING\",\"enum\":[\"continuar\",\"mismos_personajes\"],"
     "\"description\":\"continuar: retomar la misma historia con sus secretos. "
     "mismos_personajes: nueva aventura con los mismos personajes; lo vivido es su pasado y "
     "los secretos no se recuperan.\"}},"
-    "\"required\":[\"modo\"]}}"
+    "\"required\":[\"modo\"]}},"
+    "{\"name\":\"" TOOL_END "\","
+    "\"description\":\"Termina la partida después de guardarla con guardar_partida: Co "
+    "muestra el cartel de fin y los jugadores lo pulsan para salir del modo rol cuando "
+    "quieran (hasta entonces pueden descargar la partida desde el móvil).\"}"
     "]";
 
 typedef struct {
@@ -347,6 +455,18 @@ static struct {
     char notes[NOTES_CAPACITY];
     int64_t notes_since_us;  /* first pending note */
     int64_t notes_retry_us;  /* earliest next attempt */
+    /* Role master (1.7.0, session task only). */
+    persona_t persona;       /* of the current/next connection */
+    bool persona_switch;     /* modo_rol: reconnect as the master once Co's goodbye is spoken */
+    bool kickoff_pending;    /* master connection: send the start notice at READY */
+    bool listen_now;         /* the players asked to talk: skip the master's card gate */
+    bool game_saved;         /* guardar_partida succeeded in this game */
+    struct {
+        bool armed;          /* shown (ST_WAITING) whenever the master is quiet */
+        card_kind_t kind;
+        char title[CARD_TITLE_CAPACITY];
+        char text[CARD_TEXT_CAPACITY];
+    } card;
 } s;
 
 /* Last failed heap allocation anywhere in the firmware (any task or ISR): only
@@ -391,6 +511,7 @@ static app_cogitador_view_t view_for(session_state_t st)
     case ST_LISTENING:  return APP_COGITADOR_VIEW_LISTENING;
     case ST_PROCESSING: return APP_COGITADOR_VIEW_PROCESSING;
     case ST_SPEAKING:   return APP_COGITADOR_VIEW_SPEAKING;
+    case ST_WAITING:    return APP_COGITADOR_VIEW_IDLE;      /* cyan: not listening */
     case ST_ERROR:
     default:            return APP_COGITADOR_VIEW_ERROR;
     }
@@ -600,13 +721,53 @@ static void rotate_grounding(int64_t now)
     refresh_status();
 }
 
+static const char *card_hint(card_kind_t kind)
+{
+    switch (kind) {
+    case CARD_LISTEN:   return "PULSA Y HABLA";
+    case CARD_END:      return "PULSA PARA SALIR";
+    case CARD_CONTINUE:
+    default:            return "PULSA PARA CONTINUAR";
+    }
+}
+
+static void arm_card(card_kind_t kind, const char *title, const char *text);
+static void card_strings(const char *kind_text, const char *player, const char *title,
+                         const char *text, char *out_title, size_t title_cap, char *out_text,
+                         size_t text_cap);
+
+/* Role master: when it has finished speaking the microphone never reopens by
+ * itself. Without a pedir_turno card the whole table gets the generic one. */
+static void arm_default_card(void)
+{
+    char title[CARD_TITLE_CAPACITY];
+    char text[CARD_TEXT_CAPACITY];
+    card_strings("escuchar", NULL, NULL, NULL, title, sizeof(title), text, sizeof(text));
+    arm_card(CARD_LISTEN, title, text);
+}
+
 static void enter(session_state_t st)
 {
+    /* Role mode: once the master is quiet, an armed turn card closes the
+     * microphone and waits for a tap instead of listening. */
+    if (st == ST_LISTENING && !s.reply_pending && !s.listen_now) {
+        if (!s.card.armed && s.persona == PERSONA_MASTER &&
+                (s.state == ST_SPEAKING || s.state == ST_PROCESSING)) {
+            arm_default_card();
+        }
+        if (s.card.armed) {
+            st = ST_WAITING;
+        }
+    }
     if (st == s.state) {
         return;
     }
     ESP_LOGI(TAG, "state %d -> %d", (int)s.state, (int)st);
+    const session_state_t was = s.state;
     s.state = st;
+    if (was == ST_WAITING && s.config.ui.hide_card) {
+        s.config.ui.hide_card(s.config.ui.ui);
+    }
     s.last_activity_us = esp_timer_get_time();
     if (st != ST_ERROR) {
         s.error = ERR_NONE;
@@ -615,7 +776,12 @@ static void enter(session_state_t st)
         set_preroll(false);
     }
     set_wake_listening(st == ST_CLOSED);
-    set_mic(st == ST_LISTENING || st == ST_PROCESSING);
+    /* PROCESSING keeps the microphone only while the user may still be talking.
+     * The master's pauses (a tool call, a continue card) never open it: the
+     * players' chatter would barge in and make it start over. */
+    set_mic(st == ST_LISTENING ||
+            (st == ST_PROCESSING && (s.persona != PERSONA_MASTER || was == ST_LISTENING ||
+                                     s.mic_forward)));
     if (st == ST_CONNECTING) {
         s.connecting_since = esp_timer_get_time();
     }
@@ -631,6 +797,15 @@ static void enter(session_state_t st)
     }
     if (st == ST_CLOSED || st == ST_ERROR || st == ST_CONNECTING) {
         s.reply_pending = false;
+    }
+    if (st == ST_WAITING) {
+        /* The microphone is closed (set_mic above): end the user's audio stream. */
+        (void)app_gemini_live_send_audio_stream_end(s.gl);
+        ESP_LOGI(TAG, "waiting for the card: %s", s.card.title);
+        if (s.config.ui.show_card) {
+            s.config.ui.show_card(s.config.ui.ui, s.card.title, s.card.text,
+                                  card_hint(s.card.kind));
+        }
     }
     if (s.config.ui.set_view) {
         s.config.ui.set_view(s.config.ui.ui, view_for(st));
@@ -693,8 +868,15 @@ static void set_role_mode(bool on)
  * disconnected (the open conversation keeps its voice). */
 static void use_voice(const char *name)
 {
-    snprintf(s.voice, sizeof(s.voice), "%s", name);
-    (void)app_gemini_live_set_voice(s.gl, s.voice);
+    /* 1.7.0 offers Gemini 4 voices only: older stored voices go back to the default. */
+    if (cogitador_rol_voice_index(name) < 0) {
+        name = cogitador_rol_voice_index(CONFIG_COGITADOR_GEMINI_VOICE) >= 0
+               ? CONFIG_COGITADOR_GEMINI_VOICE : COGITADOR_ROL_DEFAULT_VOICE;
+    }
+    if (name != s.voice) {
+        snprintf(s.voice, sizeof(s.voice), "%s", name);
+    }
+    (void)app_gemini_live_set_voice(s.gl, s.voice, cogitador_rol_voice_legacy(s.voice));
     if (s.config.ui.set_voice_initial) {
         s.config.ui.set_voice_initial(s.config.ui.ui, s.voice[0]);
     }
@@ -805,13 +987,56 @@ static void flush_notes(int64_t now)
     }
 }
 
+/* Persona of the next connection (call while disconnected). */
+static void use_persona(persona_t persona)
+{
+    const esp_err_t err = persona == PERSONA_MASTER
+        ? app_gemini_live_set_persona(s.gl, MASTER_PERSONA, MASTER_FUNCTIONS,
+                                      CONFIG_COGITADOR_MASTER_SILENCE_MS)
+        : app_gemini_live_set_persona(s.gl, CO_PERSONA, CO_FUNCTIONS,
+                                      CONFIG_COGITADOR_CO_SILENCE_MS);
+    if (err == ESP_OK) {
+        s.persona = persona;
+    } else {
+        ESP_LOGE(TAG, "persona not set (%s)", esp_err_to_name(err));
+    }
+}
+
+static void disarm_card(void)
+{
+    s.card.armed = false;
+    if (s.config.ui.hide_card) {
+        s.config.ui.hide_card(s.config.ui.ui);
+    }
+}
+
+/* Turn card for the next quiet moment of the master (pedir_turno, terminar_partida). */
+static void arm_card(card_kind_t kind, const char *title, const char *text)
+{
+    s.card.armed = true;
+    s.card.kind = kind;
+    snprintf(s.card.title, sizeof(s.card.title), "%s", title ? title : "");
+    snprintf(s.card.text, sizeof(s.card.text), "%s", text ? text : "");
+    ESP_LOGI(TAG, "card armed (%d): %s", (int)kind, s.card.title);
+    if (s.state == ST_WAITING && s.config.ui.show_card) {
+        /* Already waiting (e.g. a phone notice answered): replace the card. */
+        s.config.ui.show_card(s.config.ui.ui, s.card.title, s.card.text, card_hint(kind));
+    }
+}
+
 static void close_conversation(void)
 {
     set_mic(false);
     drop_notes("conversation closed");
     s.voice_reconnect = false;
+    s.persona_switch = false;
+    s.kickoff_pending = false;
+    disarm_card();
     set_role_mode(false);
     (void)app_gemini_live_disconnect(s.gl);
+    if (s.persona != PERSONA_CO) {
+        use_persona(PERSONA_CO); /* every new conversation starts with Co */
+    }
     use_voice(s.voice); /* a voice chosen during the conversation applies now */
     app_audio_flush_playback();
     __atomic_store_n(&s.squelch, 0U, __ATOMIC_RELEASE);
@@ -848,6 +1073,40 @@ static void open_conversation(void)
     }
 }
 
+static void queue_note(const char *text, int64_t now);
+static void send_kickoff(void);
+
+/* The players tapped the turn card (or the eye while it is shown). */
+static void use_card(void)
+{
+    const card_kind_t kind = s.card.kind;
+    disarm_card();
+    const int64_t now = esp_timer_get_time();
+    s.last_activity_us = now;
+    switch (kind) {
+    case CARD_END:
+        ESP_LOGI(TAG, "end card tapped; leaving role mode");
+        close_conversation();
+        return;
+    case CARD_CONTINUE: {
+        char note[CARD_TITLE_CAPACITY + 128];
+        snprintf(note, sizeof(note), NOTICE_PREFIX "los jugadores han pulsado el cartel «%s»: "
+                 "continúa tú.", s.card.title);
+        ESP_LOGI(TAG, "continue card tapped");
+        queue_note(note, now);
+        enter(ST_PROCESSING);
+        return;
+    }
+    case CARD_LISTEN:
+    default:
+        ESP_LOGI(TAG, "listen card tapped; microphone open");
+        s.listen_now = true;
+        enter(ST_LISTENING);
+        s.listen_now = false;
+        return;
+    }
+}
+
 static void on_tap(void)
 {
     ESP_LOGI(TAG, "tap in state %d", (int)s.state);
@@ -862,7 +1121,18 @@ static void on_tap(void)
         s.squelch_since = esp_timer_get_time();
         app_audio_flush_playback();
         s.reply_pending = false; /* the user dropped this answer */
-        enter(ST_LISTENING);
+        if (s.card.armed && s.card.kind == CARD_LISTEN) {
+            use_card(); /* the master had already handed the turn over: speak now */
+        } else if (!s.card.armed) {
+            s.listen_now = true; /* the players want to talk now */
+            enter(ST_LISTENING);
+            s.listen_now = false;
+        } else {
+            enter(ST_LISTENING); /* WAITING with the armed continue/end card */
+        }
+        break;
+    case ST_WAITING:
+        use_card();
         break;
     case ST_ERROR:
         /* Acknowledge the error; disconnect is a no-op when no link exists. */
@@ -899,6 +1169,10 @@ static void on_gl(int type, int code)
             s.reply_pending = false;
             flush_preroll(); /* the question spoken right after "Hola ESP" goes first */
             enter(ST_LISTENING);
+            if (s.kickoff_pending) {
+                s.kickoff_pending = false;
+                send_kickoff();
+            }
         }
         break;
     case APP_GL_EVT_INPUT_TRANSCRIPT:
@@ -947,6 +1221,18 @@ static void on_gl(int type, int code)
         }
         break;
     case APP_GL_EVT_INTERRUPTED:
+        if (open && s.persona == PERSONA_MASTER &&
+                !__atomic_load_n(&s.mic_forward, __ATOMIC_ACQUIRE) &&
+                (s.state == ST_SPEAKING || s.state == ST_PROCESSING)) {
+            /* No audio was sent: a note (continue card, phone notice) cut the rest
+             * of the master's previous speech, and the answer to it is on its way. */
+            ESP_LOGI(TAG, "previous speech cut by a note; waiting for the answer");
+            __atomic_store_n(&s.squelch, 0U, __ATOMIC_RELEASE);
+            begin_reply();
+            enter(ST_PROCESSING);
+            break;
+        }
+        ESP_LOGI(TAG, "model interrupted by the user's voice (state %d)", (int)s.state);
         __atomic_store_n(&s.squelch, 0U, __ATOMIC_RELEASE);
         s.reply_pending = false;
         if (s.state == ST_SPEAKING || s.state == ST_PROCESSING) {
@@ -1001,17 +1287,20 @@ static void log_diagnostics(int64_t now)
     app_audio_get_mic_stats(&mic);
     app_gemini_live_stats_t gl;
     app_gemini_live_get_stats(s.gl, &gl);
+    app_audio_play_stats_t play;
+    app_audio_get_play_stats(&play);
     const float peak_dbfs = mic.peak ? 20.0f * log10f((float)mic.peak / 32768.0f) : -96.0f;
     ESP_LOGI(TAG, "diag st=%d mic{frames=%u peak=%.0f dBFS slot=%u on=%d} "
              "tx{ok=%u fail=%u notready=%u} rx{msgs=%u audio=%u transcripts=%u other=%u} "
              "search{q=%u grounded=%u} tools{calls=%u stills=%u} pending=%d "
-             "heap{int_dma_free=%u largest=%u}",
+             "play{underruns=%u prebuffer=%u ms} heap{int_dma_free=%u largest=%u}",
              (int)s.state, (unsigned)mic.frames, (double)peak_dbfs, (unsigned)mic.slot,
              (int)mic.enabled, (unsigned)gl.tx_messages, (unsigned)gl.tx_failures,
              (unsigned)gl.tx_not_ready, (unsigned)gl.rx_messages, (unsigned)gl.rx_audio_chunks,
              (unsigned)gl.rx_input_transcripts, (unsigned)gl.rx_other_parts,
              (unsigned)gl.search_queries, (unsigned)gl.rx_grounding, (unsigned)gl.tool_calls,
              (unsigned)s.stills_sent, (int)s.reply_pending,
+             (unsigned)play.underruns, (unsigned)play.prebuffer_ms,
              (unsigned)int_free, (unsigned)int_largest);
 }
 
@@ -1128,6 +1417,24 @@ static void on_tick(void)
         open_conversation();
         return;
     }
+    if (s.persona_switch && s.state == ST_LISTENING && !s.reply_pending &&
+            !app_audio_is_playing()) {
+        /* modo_rol: Co said goodbye; a fresh connection with the master starts the game. */
+        ESP_LOGI(TAG, "reconnecting as the role master");
+        s.persona_switch = false;
+        set_mic(false);
+        drop_notes("role master");
+        (void)app_gemini_live_disconnect(s.gl);
+        app_audio_flush_playback();
+        use_persona(PERSONA_MASTER);
+        use_voice(s.voice);
+        s.game_saved = false;
+        disarm_card();
+        set_role_mode(true);
+        s.kickoff_pending = true;
+        open_conversation();
+        return;
+    }
     const int64_t idle_limit = s.role_mode ? ROLE_IDLE_TIMEOUT_US : IDLE_TIMEOUT_US;
     if (s.state == ST_LISTENING && !s.reply_pending && !app_audio_is_playing() &&
             now - s.last_activity_us > idle_limit) {
@@ -1221,12 +1528,17 @@ static void run_dice(const tool_slot_t *slot, const cJSON *args)
 {
     const cogitador_rol_spec_t spec = spec_from_args(args, 1, 0);
     uint16_t values[COGITADOR_ROL_MAX_DICE];
-    roll(&spec, values);
+    const bool hidden = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(args, "secreta"));
+    if (hidden) {
+        cogitador_rol_roll(&spec, hw_rand32, NULL, values); /* the master's eyes only */
+    } else {
+        roll(&spec, values);
+    }
     char json[320];
     if (cogitador_rol_roll_json(&spec, values, json, sizeof(json)) == 0) {
         snprintf(json, sizeof(json), "{\"error\":\"No se pudo formatear la tirada.\"}");
     }
-    ESP_LOGI(TAG, "dice %s", json);
+    ESP_LOGI(TAG, "dice%s %s", hidden ? " (hidden)" : "", json);
     answer_tool(slot, json);
 }
 
@@ -1259,7 +1571,7 @@ static void run_voice(const tool_slot_t *slot, const cJSON *args)
 {
     const char *name = arg_str(args, "voz");
     if (!name || cogitador_rol_voice_index(name) < 0) {
-        answer_tool(slot, "{\"error\":\"Voz no disponible: usa Charon, Algenib, Kore o Sulafat.\"}");
+        answer_tool(slot, "{\"error\":\"Voz no disponible: usa Sami o Brio.\"}");
         return;
     }
     (void)app_secrets_store_voice(name);
@@ -1274,44 +1586,98 @@ static void run_voice(const tool_slot_t *slot, const cJSON *args)
                 "hablarte.\"}");
 }
 
-static void run_role(const tool_slot_t *slot, const cJSON *args)
+/* Co's modo_rol: the master takes over on a new connection after the goodbye. */
+static void run_role(const tool_slot_t *slot)
 {
-    const cJSON *on = cJSON_GetObjectItemCaseSensitive(args, "activar");
-    set_role_mode(cJSON_IsTrue(on));
-    if (!s.role_mode) {
-        answer_tool(slot, "{\"result\":\"Modo rol desactivado.\"}");
+    s.persona_switch = true;
+    ESP_LOGI(TAG, "role mode requested; the master takes over after the goodbye");
+    answer_tool(slot, "{\"result\":\"Despídete con una sola frase corta: al terminar de "
+                "hablar, Co se reconecta con el máster de rol, que empieza la partida.\"}");
+}
+
+static void saved_title(char *out, size_t cap);
+
+/* First message to the master: the players are here, with the phone address and
+ * the saved game, if any. */
+static void send_kickoff(void)
+{
+    char address[40];
+    char title[ROL_GAME_TEXT_CAP];
+    char note[NOTES_CAPACITY];
+    int n = snprintf(note, sizeof(note), NOTICE_PREFIX "los jugadores quieren jugar una "
+                     "partida de rol. Preséntate como máster y empieza.");
+    if (app_rol_web_running() && app_rol_web_address(address, sizeof(address)) == ESP_OK &&
+            n > 0 && (size_t)n < sizeof(note)) {
+        n += snprintf(note + n, sizeof(note) - (size_t)n, " Página del móvil para los "
+                      "jugadores: %s.", address);
+    }
+    saved_title(title, sizeof(title));
+    if (title[0] && n > 0 && (size_t)n < sizeof(note)) {
+        (void)snprintf(note + n, sizeof(note) - (size_t)n, " Hay una partida guardada: «%s»; "
+                       "pregunta si quieren continuarla, una aventura nueva con los mismos "
+                       "personajes o empezar de cero.", title);
+    }
+    queue_note(note, esp_timer_get_time());
+}
+
+/* Card text: the model's words, or a default ("Turno de Ana"). */
+static void card_strings(const char *kind_text, const char *player, const char *title,
+                         const char *text, char *out_title, size_t title_cap, char *out_text,
+                         size_t text_cap)
+{
+    const bool someone = player && player[0];
+    if (title && title[0]) {
+        snprintf(out_title, title_cap, "%s", title);
+    } else if (kind_text[0] == 'e' && someone) {
+        snprintf(out_title, title_cap, "Turno de %s", player);
+    } else {
+        snprintf(out_title, title_cap, "%s", kind_text[0] == 'e' ? "Os toca" : "Continuar");
+    }
+    if (text && text[0]) {
+        snprintf(out_text, text_cap, "%s", text);
+    } else if (kind_text[0] == 'e' && someone) {
+        snprintf(out_text, text_cap, "Esperando la acción de %s", player);
+    } else if (kind_text[0] == 'e') {
+        snprintf(out_text, text_cap, "Hablad entre vosotros y pulsad cuando tengáis decisión");
+    } else {
+        out_text[0] = '\0';
+    }
+}
+
+static void run_turn(const tool_slot_t *slot, const cJSON *args)
+{
+    const char *on_tap = arg_str(args, "al_pulsar");
+    const bool listen = !on_tap || strcmp(on_tap, "continuar") != 0;
+    const char *player = arg_str(args, "jugador");
+    char title[CARD_TITLE_CAPACITY];
+    char text[CARD_TEXT_CAPACITY];
+    card_strings(listen ? "escuchar" : "continuar", player, arg_str(args, "titulo"),
+                 arg_str(args, "texto"), title, sizeof(title), text, sizeof(text));
+    arm_card(listen ? CARD_LISTEN : CARD_CONTINUE, title, text);
+    answer_tool(slot, listen
+        ? "{\"result\":\"Cartel preparado. No añadas nada: al acabar tu frase Co cierra el "
+          "micrófono y lo abre cuando pulsen; entonces habla el jugador indicado.\"}"
+        : "{\"result\":\"Cartel preparado. No añadas nada: al acabar tu frase Co cierra el "
+          "micrófono; cuando pulsen, Co te avisa con un mensaje y sigues tú.\"}");
+}
+
+static void run_end(const tool_slot_t *slot)
+{
+    if (!s.game_saved) {
+        answer_tool(slot, "{\"error\":\"La partida no está guardada: llama antes a "
+                    "guardar_partida con un resumen completo y después otra vez a "
+                    "terminar_partida.\"}");
         return;
     }
-    char address[40];
-    cJSON *root = cJSON_CreateObject();
-    cJSON_AddStringToObject(root, "result",
-                            "Modo rol activado: la conversación espera más antes de cerrarse y "
-                            "los jugadores tienen un botón de dados en la pantalla, que tira 2d20 "
-                            "sumados hasta que prepares otra tirada con preparar_tirada. Un "
-                            "toque solo te interrumpe; para salir de la partida se mantiene "
-                            "pulsada la pantalla o te lo piden.");
-    if (app_rol_web_running() && app_rol_web_address(address, sizeof(address)) == ESP_OK) {
-        cJSON_AddStringToObject(root, "pagina_movil", address);
-        cJSON_AddStringToObject(root, "instrucciones",
-                                "Diles que vas a facilitarles una dirección: que la abran en el "
-                                "móvil, conectados a la misma Wi-Fi (sale en la parte de abajo de "
-                                "la pantalla), y escriban su nombre; allí verán su ficha y los "
-                                "secretos que solo deben saber ellos. Espera a que entren: Co "
-                                "te avisará de cada uno. Empieza cuando te digan que están "
-                                "listos; quien llegue tarde o cambie de móvil puede entrar "
-                                "después con el mismo nombre.");
-    }
     char title[ROL_GAME_TEXT_CAP];
+    char text[CARD_TEXT_CAPACITY];
     saved_title(title, sizeof(title));
-    if (title[0]) {
-        cJSON_AddStringToObject(root, "partida_guardada", title);
-        cJSON_AddStringToObject(root, "pregunta",
-                                "Hay una partida guardada: pregunta si quieren una partida "
-                                "nueva, continuarla (cargar_partida modo continuar) o una "
-                                "aventura nueva con los mismos personajes (modo "
-                                "mismos_personajes).");
-    }
-    answer_json(slot, root, "{\"result\":\"Modo rol activado.\"}");
+    snprintf(text, sizeof(text), "Partida guardada: %s. Se puede descargar desde el móvil.",
+             title[0] ? title : "sin título");
+    arm_card(CARD_END, "Fin de la partida", text);
+    ESP_LOGI(TAG, "game over; end card armed");
+    answer_tool(slot, "{\"result\":\"Despídete en una frase. Co muestra el cartel de fin "
+                "y los jugadores lo pulsan para salir del modo rol cuando quieran.\"}");
 }
 
 /* Answer with a cJSON object and free it. */
@@ -1458,6 +1824,7 @@ static void run_save(const tool_slot_t *slot, const cJSON *args)
         return;
     }
     ESP_LOGI(TAG, "game saved: %s (%u bytes)", meta.title, (unsigned)bytes);
+    s.game_saved = true;
     cJSON *root = cJSON_CreateObject();
     cJSON_AddStringToObject(root, "result", "Partida guardada en Co. Para continuarla otro "
                             "día pedidme continuar la partida.");
@@ -1531,7 +1898,11 @@ static void run_tool(int index)
     } else if (open && strcmp(slot->name, TOOL_VOICE) == 0) {
         run_voice(slot, args);
     } else if (open && strcmp(slot->name, TOOL_ROLE) == 0) {
-        run_role(slot, args);
+        run_role(slot);
+    } else if (open && strcmp(slot->name, TOOL_TURN) == 0) {
+        run_turn(slot, args);
+    } else if (open && strcmp(slot->name, TOOL_END) == 0) {
+        run_end(slot);
     } else if (open && strcmp(slot->name, TOOL_SECRET) == 0) {
         run_secret(slot, args);
     } else if (open && strcmp(slot->name, TOOL_PREPARE) == 0) {
@@ -1545,7 +1916,19 @@ static void run_tool(int index)
     } else if (open && strcmp(slot->name, TOOL_LOAD) == 0) {
         run_load(slot, args);
     } else if (open) {
-        answer_tool(slot, "{\"error\":\"Función desconocida.\"}");
+        ESP_LOGW(TAG, "unknown function %s", slot->name);
+        if (s.persona == PERSONA_MASTER && strstr(slot->name, "secret")) {
+            answer_tool(slot, "{\"error\":\"Esa función no existe y el secreto no ha llegado a "
+                        "nadie. Llama ahora a mostrar_secreto con jugador y texto para cada "
+                        "jugador.\"}");
+        } else if (s.persona == PERSONA_MASTER && strstr(slot->name, "ficha")) {
+            answer_tool(slot, "{\"error\":\"Esa función no existe y la ficha no ha llegado a "
+                        "nadie. Llama ahora a actualizar_ficha con jugador y ficha para cada "
+                        "jugador.\"}");
+        } else {
+            answer_tool(slot, "{\"error\":\"Esa función no existe y no se ha hecho nada. Usa "
+                        "solo las funciones que tienes declaradas.\"}");
+        }
     }
     cJSON_Delete(args);
     __atomic_store_n(&s.tool_busy[index], 0U, __ATOMIC_RELEASE);
@@ -1695,6 +2078,12 @@ static void on_action(app_cogitador_session_action_t action)
                  open ? " from the next conversation" : "");
         return;
     }
+    if (action == APP_COGITADOR_SESSION_ACTION_CARD) {
+        if (s.state == ST_WAITING) {
+            use_card();
+        }
+        return;
+    }
     if (action == APP_COGITADOR_SESSION_ACTION_CLOSE_HOLD) {
         if (s.state != ST_CLOSED && s.state != ST_ERROR) {
             ESP_LOGI(TAG, "eye held in role mode; leaving the game");
@@ -1750,7 +2139,8 @@ static void session_task(void *arg)
                 /* No audioStreamEnd here: the server already closed the user's turn,
                  * and the send collided with the incoming audio (ws-client lock). */
                 /* Stale start from a turn the user just interrupted: ignore it. */
-                if ((s.state == ST_LISTENING || s.state == ST_PROCESSING) &&
+                if ((s.state == ST_LISTENING || s.state == ST_PROCESSING ||
+                     s.state == ST_WAITING) &&
                         !__atomic_load_n(&s.squelch, __ATOMIC_ACQUIRE)) {
                     begin_reply();
                     enter(ST_SPEAKING);
@@ -1807,10 +2197,18 @@ static void gl_event(const app_gemini_live_event_t *event, void *ctx)
         app_audio_flush_playback();
         break;
     case APP_GL_EVT_INPUT_TRANSCRIPT:
+#if CONFIG_COGITADOR_LOG_TRANSCRIPTS
+        ESP_LOGI(TAG, "user: %s", event->text);
+#else
         ESP_LOGD(TAG, "user: %s", event->text);
+#endif
         break;
     case APP_GL_EVT_OUTPUT_TRANSCRIPT:
-        ESP_LOGD(TAG, "cog: %s", event->text);
+#if CONFIG_COGITADOR_LOG_TRANSCRIPTS
+        ESP_LOGI(TAG, "model: %s", event->text);
+#else
+        ESP_LOGD(TAG, "model: %s", event->text);
+#endif
         return;
     case APP_GL_EVT_MODEL_ACTIVITY:
         __atomic_store_n(&s.model_rx_ms, now_ms(), __ATOMIC_RELEASE);
@@ -1940,17 +2338,22 @@ esp_err_t app_cogitador_session_start(const app_cogitador_session_config_t *conf
         }
     }
     char stored_voice[APP_SECRETS_VOICE_CAPACITY];
-    snprintf(s.voice, sizeof(s.voice), "%s",
-             app_secrets_load_voice(stored_voice, sizeof(stored_voice)) == ESP_OK
-             ? stored_voice : CONFIG_COGITADOR_GEMINI_VOICE);
+    const char *voice = app_secrets_load_voice(stored_voice, sizeof(stored_voice)) == ESP_OK
+                        ? stored_voice : CONFIG_COGITADOR_GEMINI_VOICE;
+    if (cogitador_rol_voice_index(voice) < 0) {
+        voice = COGITADOR_ROL_DEFAULT_VOICE; /* 1.6 voices (Charon...) are not offered any more */
+    }
+    snprintf(s.voice, sizeof(s.voice), "%s", voice);
     const app_gemini_live_config_t gl_config = {
         .model = primary,
         .fallback_model = fallback,
         .voice = s.voice,
+        .legacy_voice = cogitador_rol_voice_legacy(s.voice),
         .language = CONFIG_COGITADOR_GEMINI_LANGUAGE,
-        .system_instruction = PERSONA,
+        .system_instruction = CO_PERSONA,
         .google_search = COGITADOR_GOOGLE_SEARCH,
-        .function_declarations = FUNCTION_DECLARATIONS,
+        .function_declarations = CO_FUNCTIONS,
+        .silence_ms = CONFIG_COGITADOR_CO_SILENCE_MS,
         .on_event = gl_event,
     };
     esp_err_t err = app_gemini_live_create(&gl_config, &s.gl);
@@ -1968,6 +2371,8 @@ esp_err_t app_cogitador_session_start(const app_cogitador_session_config_t *conf
         .on_mic = on_mic,
         .mic_gain_db = config->mic_gain_db > 0.0f ? config->mic_gain_db : (float)CONFIG_COGITADOR_MIC_GAIN_DB,
         .volume = config->volume > 0 ? config->volume : CONFIG_COGITADOR_SPEAKER_VOLUME,
+        .prebuffer_ms = CONFIG_COGITADOR_PLAYBACK_PREBUFFER_MS,
+        .prebuffer_max_ms = CONFIG_COGITADOR_PLAYBACK_PREBUFFER_MAX_MS,
     };
     err = app_audio_start(&audio);
     if (err != ESP_OK) {

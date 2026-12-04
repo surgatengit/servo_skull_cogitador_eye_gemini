@@ -41,18 +41,26 @@ static uint32_t scripted(void *ctx)
 
 static void test_voices(void)
 {
-    CHECK(cogitador_rol_voice_count() == 4);
-    CHECK(cogitador_rol_voice_index("Charon") == 0);
-    CHECK(cogitador_rol_voice_index("Sulafat") == 3);
-    CHECK(cogitador_rol_voice_index("charon") == -1);
+    CHECK(cogitador_rol_voice_count() == 2);
+    CHECK(cogitador_rol_voice_index(COGITADOR_ROL_DEFAULT_VOICE) == 0);
+    CHECK(cogitador_rol_voice_index("Brio") == 1);
+    CHECK(cogitador_rol_voice_index("sami") == -1);
+    CHECK(cogitador_rol_voice_index("Charon") == -1);   /* 1.6 voice: replaced by the default */
     CHECK(cogitador_rol_voice_index(NULL) == -1);
-    CHECK(strcmp(cogitador_rol_voice_next("Charon")->name, "Algenib") == 0);
-    CHECK(strcmp(cogitador_rol_voice_next("Sulafat")->name, "Charon") == 0);   /* wraps */
-    CHECK(strcmp(cogitador_rol_voice_next("Puck")->name, "Charon") == 0);      /* USB-set voice */
+    CHECK(strcmp(cogitador_rol_voice_next("Sami")->name, "Brio") == 0);
+    CHECK(strcmp(cogitador_rol_voice_next("Brio")->name, "Sami") == 0); /* wraps */
+    CHECK(strcmp(cogitador_rol_voice_next("Puck")->name, "Sami") == 0); /* USB-set voice */
+    CHECK(strcmp(cogitador_rol_voice_legacy("Sami"), "Charon") == 0);
+    CHECK(strcmp(cogitador_rol_voice_legacy("Brio"), "Charon") == 0);
+    CHECK(strcmp(cogitador_rol_voice_legacy("Puck"), "Puck") == 0);
     for (size_t i = 0; i < cogitador_rol_voice_count(); ++i) {
-        CHECK(strlen(cogitador_rol_voice_at(i)->label) <= 13); /* CÁLIDA has a 2-byte Á */
+        const cogitador_rol_voice_t *v = cogitador_rol_voice_at(i);
+        CHECK(strlen(v->label) <= 13); /* CÁLIDA has a 2-byte Á */
+        /* "SAMI · SERENA" must fit the 24-character status line. */
+        CHECK(strlen(v->name) + 3 + strlen(v->label) <= 24 + 1);
+        CHECK(v->legacy && v->legacy[0]);
     }
-    CHECK(cogitador_rol_voice_at(4) == NULL);
+    CHECK(cogitador_rol_voice_at(2) == NULL);
 }
 
 static void test_dice(void)
@@ -272,6 +280,11 @@ static void test_secret_text(void)
     CHECK(strcmp(wrapped, "abcde\nfghij") == 0);
     CHECK(secret_text_wrap("", 5, 2, wrapped, sizeof(wrapped)) == 0);
     CHECK(wrapped[0] == '\0');
+    /* Turn card title (1.7.0): 22 columns, two lines, as in the first game. */
+    secret_text_sanitize("Leed vuestras fichas y vuestro secreto", clean, sizeof(clean), true);
+    char head[(22 * 2 + 1) * 2 + 1];
+    CHECK(secret_text_wrap(clean, 22, 2, head, sizeof(head)) == 2);
+    CHECK(strcmp(head, "LEED VUESTRAS FICHAS Y\nVUESTRO SECRETO") == 0);
 }
 
 static void test_players(void)

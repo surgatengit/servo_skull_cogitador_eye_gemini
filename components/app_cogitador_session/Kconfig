@@ -2,16 +2,18 @@ menu "Cogitador M-01 Gemini Direct"
 
     config COGITADOR_GEMINI_MODEL
         string "Primary Gemini Live model"
-        default "gemini-3.1-flash-live-preview"
+        default "gemini-4-live"
         help
             Model used for new conversations. A provisioned override
             (RPC set_model) takes precedence without recompiling.
+            gemini-4-live (2026-12-02) replaces gemini-3.8-live: same endpoint,
+            0.39 s to first audio. Functions are declared BLOCKING for it.
             gemini-3.8-live accepted setup but never transcribed or answered
             over a raw WebSocket in the 2026-11-24 hardware tests.
 
     config COGITADOR_GEMINI_FALLBACK_MODEL
         string "Fallback Gemini Live model"
-        default "gemini-3.8-live"
+        default "gemini-3.1-flash-live-preview"
         help
             Used after repeated setup failures, or once per boot when the
             active model stays silent while the user speaks.
@@ -34,7 +36,27 @@ menu "Cogitador M-01 Gemini Direct"
 
     config COGITADOR_GEMINI_VOICE
         string "Prebuilt voice"
-        default "Charon"
+        default "Sami"
+        help
+            One of the on-screen voices (Sami, Brio), both Gemini 4 Live only.
+            3.x fallback models speak with Charon (table in cogitador_rol.c).
+
+    config COGITADOR_CO_SILENCE_MS
+        int "End-of-speech silence for Co (ms, 0 = server default)"
+        range 0 2000
+        default 500
+        help
+            realtimeInputConfig.automaticActivityDetection.silenceDurationMs
+            for the Co persona. The server default is about 800 ms; Google
+            recommends 500-800 ms. Lower answers sooner.
+
+    config COGITADOR_MASTER_SILENCE_MS
+        int "End-of-speech silence for the role master (ms, 0 = server default)"
+        range 0 2000
+        default 0
+        help
+            Same for the role-play master: players explain their actions with
+            pauses, so the server default (about 800 ms) is kept.
 
     config COGITADOR_GEMINI_LANGUAGE
         string "Speech language (BCP-47)"
@@ -120,6 +142,28 @@ menu "Cogitador M-01 Gemini Direct"
         int "Speaker volume (0-100)"
         range 1 100
         default 70
+
+    config COGITADOR_PLAYBACK_PREBUFFER_MS
+        int "Speech queued before playback starts (ms)"
+        range 0 2000
+        default 300
+        help
+            Gemini 4 Live streams speech at about real time, so network jitter empties
+            the playback ring mid-word (heard as crackling). Playback waits for this
+            much audio; after each underrun the threshold grows by 200 ms up to
+            COGITADOR_PLAYBACK_PREBUFFER_MAX_MS and shrinks again after clean answers.
+
+    config COGITADOR_PLAYBACK_PREBUFFER_MAX_MS
+        int "Ceiling of the adaptive prebuffer (ms)"
+        range 0 4000
+        default 1200
+
+    config COGITADOR_LOG_TRANSCRIPTS
+        bool "Log the transcripts of both sides at INFO level"
+        default y
+        help
+            Beta diagnostics for role-mode tests (repetitions, turns). The text stays
+            in the device log over USB; turn it off for a private build.
 
     config COGITADOR_MIC_GAIN_DB
         int "Microphone gain (dB)"

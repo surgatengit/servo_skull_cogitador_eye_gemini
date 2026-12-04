@@ -24,6 +24,8 @@ typedef struct {
     float mic_gain_db;           /**< ES8311 ADC gain, 0..42 dB (default 30). */
     int volume;                  /**< Speaker volume 0..100 (default 70). */
     uint32_t playback_tail_ms;   /**< Time after the last sample still "playing" (default 300). */
+    uint32_t prebuffer_ms;       /**< Audio queued before playback starts (default 300). */
+    uint32_t prebuffer_max_ms;   /**< Ceiling after underruns (default 1200). */
 } app_audio_config_t;
 
 /** Open the codec (48 kHz/16-bit/stereo bus) and start capture and playback
@@ -56,6 +58,12 @@ typedef struct {
     bool enabled;      /**< uplink gate */
 } app_audio_mic_stats_t;
 void app_audio_get_mic_stats(app_audio_mic_stats_t *out);
+
+typedef struct {
+    uint32_t underruns;      /**< playback ran dry while the stream was still arriving */
+    uint32_t prebuffer_ms;   /**< current start threshold (grows after underruns) */
+} app_audio_play_stats_t;
+void app_audio_get_play_stats(app_audio_play_stats_t *out);
 
 #ifdef __cplusplus
 }

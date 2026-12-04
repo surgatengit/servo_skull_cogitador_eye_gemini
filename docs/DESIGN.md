@@ -12,13 +12,13 @@ intermedios: el ESP-Mosaico abre directamente un WebSocket seguro con Gemini Liv
 
 | Requisito | Decisión |
 |---|---|
-| Modelo principal | `gemini-3.1-flash-live-preview` (cambio aprobado el 2026-11-24 tras las pruebas físicas: `gemini-3.8-live` completa el `setup` pero no transcribe ni responde por WebSocket directo) |
-| Modelo alternativo | `gemini-3.8-live`, configurable sin recompilar (RPC `set_model`) |
+| Modelo principal | `gemini-4-live` desde 1.7.0 (2026-12-03). Antes, `gemini-3.1-flash-live-preview` (aprobado el 2026-11-24: `gemini-3.8-live` completaba el `setup` pero no transcribía por WebSocket directo) |
+| Modelo alternativo | `gemini-3.1-flash-live-preview`, configurable sin recompilar (RPC `set_model`) |
 | Turnos | Micrófono continuo; Gemini detecta las pausas (VAD automático del servidor) |
 | Eco (v1) | Micrófono silenciado mientras el altavoz reproduce; interrupción táctil |
 | Duración | Sin límite artificial (no hay grabación de 8 s); sesión continua con reanudación |
 | Idioma | Español de España (`es-ES`) |
-| Voz | `Charon` |
+| Voz | `Sami` o `Brio` (Gemini 4 Live); `Charon` con el modelo alternativo 3.x |
 | Personalidad | Cogitador M-01, servocráneo del Adeptus Mechanicus: solemne, ceremonial, con referencias ocasionales al Omnissiah. Útil y directo con cualquier pregunta legítima, incluidas las matemáticas sencillas |
 
 ### 1.2 Clave de API
@@ -167,7 +167,7 @@ claves `api_key` (≤ 128 B) y `model` (opcional). Es distinta de `sysmeta/share
 | 1 `set_api_key` | Carga útil = clave (ASCII, 30–128 B) | `ok` / error; nunca devuelve la clave |
 | 2 `clear_api_key` | Borra la clave | `ok` |
 | 3 `status` | — | `{"api_key":true|false,"model":"…"}` |
-| 4 `set_model` | `gemini-3.8-live` o `gemini-3.1-flash-live-preview` (vacío = predeterminado) | `ok` |
+| 4 `set_model` | `gemini-4-live`, `gemini-3.8-live` o `gemini-3.1-flash-live-preview` (vacío = predeterminado) | `ok` |
 
 `tools/provision_key.py` lee la clave de la variable `GEMINI_API_KEY`, de un `.env` local
 (ignorado por Git) o de un `getpass`, y llama a `mosaico.py iris rpc` por USB.
