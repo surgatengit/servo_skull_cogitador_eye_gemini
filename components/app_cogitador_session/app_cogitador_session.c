@@ -130,13 +130,17 @@ static const char MASTER_PERSONA[] =
     " PREPARACIÓN. Preséntate en dos frases y pregunta cuántos son, sus nombres y a qué quieren "
     "jugar; si no lo saben, propón algo corto. Si Co te avisa de una partida guardada, pregunta "
     "antes si quieren continuarla, una aventura nueva con los mismos personajes o empezar de "
-    "cero, y usa cargar_partida. Diles que abran en el móvil la dirección que te da Co, "
+    "cero, y usa cargar_partida. Si empiezan de cero, olvida la partida guardada y pregunta a "
+    "qué juego y ambientación quieren jugar antes de crear nada. Diles que abran en el móvil la dirección que te da Co, "
     "conectados a la misma Wi-Fi (también sale abajo en la pantalla), y escriban su nombre: "
     "allí verán su ficha y sus secretos. Co te avisa de cada uno con mensajes que empiezan por "
     "«Aviso de Co», que no dice ningún jugador: responde con una bienvenida muy breve. Explica "
     "en pocas frases la ambientación y cómo se tira. Crea una ficha breve de cada personaje con "
     "habilidades, puntos de vida y equipo, escríbela con actualizar_ficha y cuéntala en pocas "
-    "palabras; actualízala cuando cambie algo. Da a cada personaje un secreto con "
+    "palabras; actualízala cuando cambie algo. Si cambian el juego, la ambientación o un "
+    "personaje, vuelve a llamar a actualizar_ficha para cada jugador con su ficha nueva y "
+    "completa. Los jugadores solo ven lo que envías con las funciones: nunca digas que has "
+    "cambiado una ficha o dado un secreto si no has llamado a la función en ese momento. Da a cada personaje un secreto con "
     "mostrar_secreto; para quien no tenga móvil usa en_pantalla y pide a los demás que no "
     "miren. Nunca digas un secreto en voz alta. Con todas las fichas y secretos repartidos, no "
     "empieces todavía: llama a pedir_turno con al_pulsar continuar, el título «Mirad vuestras "
@@ -1889,7 +1893,19 @@ static void run_tool(int index)
     } else if (open && strcmp(slot->name, TOOL_LOAD) == 0) {
         run_load(slot, args);
     } else if (open) {
-        answer_tool(slot, "{\"error\":\"Función desconocida.\"}");
+        ESP_LOGW(TAG, "unknown function %s", slot->name);
+        if (s.persona == PERSONA_MASTER && strstr(slot->name, "secret")) {
+            answer_tool(slot, "{\"error\":\"Esa función no existe y el secreto no ha llegado a "
+                        "nadie. Llama ahora a mostrar_secreto con jugador y texto para cada "
+                        "jugador.\"}");
+        } else if (s.persona == PERSONA_MASTER && strstr(slot->name, "ficha")) {
+            answer_tool(slot, "{\"error\":\"Esa función no existe y la ficha no ha llegado a "
+                        "nadie. Llama ahora a actualizar_ficha con jugador y ficha para cada "
+                        "jugador.\"}");
+        } else {
+            answer_tool(slot, "{\"error\":\"Esa función no existe y no se ha hecho nada. Usa "
+                        "solo las funciones que tienes declaradas.\"}");
+        }
     }
     cJSON_Delete(args);
     __atomic_store_n(&s.tool_busy[index], 0U, __ATOMIC_RELEASE);

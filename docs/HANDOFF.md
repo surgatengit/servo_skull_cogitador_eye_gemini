@@ -39,7 +39,12 @@ Decidido con el propietario tras salir Gemini 4 Live (2026-12-02):
     registro muestra las transcripciones (`COGITADOR_LOG_TRANSCRIPTS`, beta) e
     `model interrupted by the user's voice`.
   - Título del cartel cortado («…Y VUESTRO SECRETO»): dos líneas y cartel 18 px más alto.
-- Pendiente: instalar y repetir la prueba 15 con registro en directo.
+- Segunda partida (instalada `2816b521`): audio, cartel tras cada intervención y fin
+  correctos. Nuevo fallo de modelo: dice que cambia las fichas sin llamar a `actualizar_ficha`
+  e inventa `actualizar_secreto`. Persona y error de función desconocida corregidos (ver
+  INSTALL.md, prueba 15).
+- Pendiente: instalar ese cambio y comprobar en una partida que, al cambiar de juego, las
+  fichas llegan al móvil.
 
 ## 1. Estado en una frase
 

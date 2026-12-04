@@ -742,6 +742,20 @@ y busca `play{underruns=`, `model interrupted`, `model:` (lo que dice el máster
 - la voz no se entrecorta en narraciones largas;
 - el título largo de un cartel ocupa dos líneas.
 
+**Resultado de la segunda partida (2026-12-04, firmware `2816b521`, registro en directo):**
+- Corregido: sin cortes de voz (`play{underruns=0 prebuffer=300 ms}` toda la partida), ninguna
+  interrupción del máster, cartel tras cada intervención (3 veces el genérico «Os toca» porque el
+  máster no pidió turno), «Acontecimientos», fin con partida guardada y vuelta a Co.
+- Fallo: al empezar de cero el máster no preguntó a qué jugar e inventó ciencia ficción; cuando
+  los jugadores pidieron Stormbringer **dijo** que había cambiado las fichas pero no llamó a
+  `actualizar_ficha` (solo lo hizo después, con fichas de ciencia ficción que pidieron ellos).
+  Además llamó a una función inexistente, `actualizar_secreto`, y los secretos no llegaron hasta
+  que se lo recordaron.
+- Cambios (pendientes de probar): la persona pide preguntar el juego al empezar de cero,
+  reescribir todas las fichas si cambia el juego y no decir nunca que algo se ha enviado sin
+  llamar a la función; una función inexistente recibe un error que dice cuál usar y que no ha
+  llegado nada (`unknown function …` en el registro).
+
 ## 3. Volver al firmware actual (restauración)
 
 **Antes de instalar Cogitador** (en Vibe Mode, en la pantalla del dispositivo):
