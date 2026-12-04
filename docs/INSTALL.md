@@ -756,6 +756,20 @@ y busca `play{underruns=`, `model interrupted`, `model:` (lo que dice el máster
   llamar a la función; una función inexistente recibe un error que dice cuál usar y que no ha
   llegado nada (`unknown function …` en el registro).
 
+**Resultado de la tercera partida (2026-12-04, firmware `fc7e178d`, dos partidas seguidas):**
+- Bien: pregunta a qué juego jugar al empezar de cero (RuneQuest, luego D&D); fichas con motivo
+  personal; apertura completa (posada, cada personaje y su motivo, mensajero herido, qué está en
+  juego); al cambiar a La Guerra de las Galaxias las fichas llegaron al móvil; cartel tras cada
+  intervención; ninguna función inexistente; `play{underruns=0}`; fin con guardado (el máster
+  intentó terminar sin guardar, recibió el error y guardó).
+- Fallos: al cambiar de juego no cambió los secretos hasta que se lo pidieron; dos veces dijo en
+  voz alta texto interno en inglés («I will confirm the correction…», «The final answer is
+  168»); al pulsar para saltar el final de su frase y luego «Continuar», el corte de esa frase
+  pendiente se tomó como voz de un jugador y salió un «Os toca» de más.
+- Cambios (pendientes de probar): al cambiar de juego, secretos nuevos además de fichas; la
+  persona prohíbe decir notas, razonamientos o inglés; un corte sin micrófono abierto espera la
+  respuesta del máster (`previous speech cut by a note; waiting for the answer`).
+
 ## 3. Volver al firmware actual (restauración)
 
 **Antes de instalar Cogitador** (en Vibe Mode, en la pantalla del dispositivo):

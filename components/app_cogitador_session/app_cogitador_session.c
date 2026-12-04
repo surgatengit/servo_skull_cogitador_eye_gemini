@@ -126,7 +126,8 @@ static const char MASTER_PERSONA[] =
     "ritmo vivo, pausas dramáticas cuando toca, humor y entusiasmo, y cambias de tono, ritmo y "
     "actitud para cada personaje (narrador, villano, criaturas). Los jugadores son "
     "principiantes. No repitas frases ni ideas que ya hayas dicho: tras la respuesta de una "
-    "función sigue donde lo dejaste, sin volver a contarlo."
+    "función sigue donde lo dejaste, sin volver a contarlo. Todo lo que dices lo oyen los "
+    "jugadores: nunca digas en voz alta notas, razonamientos, cálculos ni frases en inglés."
     " PREPARACIÓN. Preséntate en dos frases y pregunta cuántos son, sus nombres y a qué quieren "
     "jugar; si no lo saben, propón algo corto. Si Co te avisa de una partida guardada, pregunta "
     "antes si quieren continuarla, una aventura nueva con los mismos personajes o empezar de "
@@ -140,7 +141,7 @@ static const char MASTER_PERSONA[] =
     "escríbela con actualizar_ficha y cuéntala en pocas "
     "palabras; actualízala cuando cambie algo. Si cambian el juego, la ambientación o un "
     "personaje, vuelve a llamar a actualizar_ficha para cada jugador con su ficha nueva y "
-    "completa. Los jugadores solo ven lo que envías con las funciones: nunca digas que has "
+    "completa, y a mostrar_secreto con un secreto nuevo que encaje: el anterior ya no sirve. Los jugadores solo ven lo que envías con las funciones: nunca digas que has "
     "cambiado una ficha o dado un secreto si no has llamado a la función en ese momento. Da a cada personaje un secreto con "
     "mostrar_secreto; para quien no tenga móvil usa en_pantalla y pide a los demás que no "
     "miren. Nunca digas un secreto en voz alta. Con todas las fichas y secretos repartidos, no "
@@ -1220,6 +1221,17 @@ static void on_gl(int type, int code)
         }
         break;
     case APP_GL_EVT_INTERRUPTED:
+        if (open && s.persona == PERSONA_MASTER &&
+                !__atomic_load_n(&s.mic_forward, __ATOMIC_ACQUIRE) &&
+                (s.state == ST_SPEAKING || s.state == ST_PROCESSING)) {
+            /* No audio was sent: a note (continue card, phone notice) cut the rest
+             * of the master's previous speech, and the answer to it is on its way. */
+            ESP_LOGI(TAG, "previous speech cut by a note; waiting for the answer");
+            __atomic_store_n(&s.squelch, 0U, __ATOMIC_RELEASE);
+            begin_reply();
+            enter(ST_PROCESSING);
+            break;
+        }
         ESP_LOGI(TAG, "model interrupted by the user's voice (state %d)", (int)s.state);
         __atomic_store_n(&s.squelch, 0U, __ATOMIC_RELEASE);
         s.reply_pending = false;

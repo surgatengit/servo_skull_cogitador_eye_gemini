@@ -48,8 +48,11 @@ Decidido con el propietario tras salir Gemini 4 Live (2026-12-02):
   con los sentidos, cada personaje y su motivo, qué les une, suceso detonante, qué está en
   juego) y desarrolla más cada nueva ronda o cambio de escena (4–6 frases); las fichas llevan un
   motivo personal. Probado en el PC con `gemini-4-live`: apertura de 68 s.
-- Pendiente: comprobar en una partida la apertura y que, al cambiar de juego, las fichas llegan
-  al móvil.
+- Tercera partida (`fc7e178d`): apertura y fichas al cambiar de juego bien. Corregido después:
+  secretos nuevos al cambiar de juego, no decir notas internas ni inglés, y el corte de la frase
+  pendiente al pulsar «Continuar» ya no saca un «Os toca» de más (ver INSTALL.md, prueba 15).
+- Pendiente: una partida corta para confirmar esos tres cambios; después PR a `main` y Release
+  1.7.0 cuando lo pida el propietario.
 
 ## 1. Estado en una frase
 
