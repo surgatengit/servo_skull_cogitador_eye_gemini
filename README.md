@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img alt="versión" src="https://img.shields.io/badge/versión-1.6.1-00e5ff?style=flat-square">
+  <img alt="versión" src="https://img.shields.io/badge/versión-1.7.0-00e5ff?style=flat-square">
   <img alt="chip" src="https://img.shields.io/badge/chip-ESP32--S31-ffb300?style=flat-square">
   <img alt="IA" src="https://img.shields.io/badge/IA-Gemini%20Live-00e676?style=flat-square">
   <img alt="palabra" src="https://img.shields.io/badge/«Hola%20ESP»-local%20y%20offline-ff1744?style=flat-square">
@@ -63,18 +63,19 @@
 
 ### 🕹️ Así se juega
 
-1. **«Hola ESP, vamos a jugar a rol».** Cogitador pregunta cuántos sois y a qué queréis jugar (o te propone una aventura corta).
-2. **Sacad los móviles.** Abrid la dirección que sale en la pantalla (`MÓVIL: 192.168.…`), escribid vuestro nombre y esperad a los demás.
-3. **«Ya estamos».** El máster explica las reglas en dos frases, crea vuestros personajes y os manda la ficha y un secreto a cada uno.
-4. **Jugad.** Contad qué hacéis; cuando algo es arriesgado, el máster tira o te prepara la tirada para que **toques el botón de dados**.
-5. **«Guarda la partida».** Y la próxima vez: «vamos a jugar a rol» → «continuar».
+1. **«Hola ESP, vamos a jugar a rol».** Co se despide y entra el **máster**, otra voz y otra personalidad. Os pregunta quiénes sois y a qué queréis jugar (o propone una aventura corta).
+2. **Sacad los móviles.** Abrid la dirección que sale en la pantalla (`MÓVIL: 192.168.…`) y escribid vuestro nombre.
+3. **Fichas y secretos.** El máster crea vuestros personajes y os manda a cada uno su ficha y un secreto. Sale el cartel **«Mirad vuestras fichas»**: leed con calma y pulsadlo cuando estéis listos.
+4. **La aventura empieza** con una presentación: dónde estáis, quiénes sois y qué os obliga a actuar.
+5. **Turnos con cartel.** Cuando el máster calla, el micrófono se cierra y sale un cartel, por ejemplo **«Turno de Ana»**. Podéis hablar entre vosotros sin que conteste; Ana pulsa el cartel y cuenta su acción. Cuando habéis actuado todos, **«Acontecimientos»**. Si algo es arriesgado, el máster tira o te prepara la tirada para que **toques el botón de dados**.
+6. **Final.** Al terminar, el máster guarda la partida y sale **«Fin de la partida»**: descargadla desde el móvil si queréis y pulsad el cartel para volver con Co. La próxima vez: «vamos a jugar a rol» → «continuar».
 
-Un toque en el ojo solo interrumpe al máster. Para salir de la partida, **mantén el dedo 1,5 s** sobre el ojo o pídeselo.
+Para salir antes de tiempo, **mantén el dedo 1,5 s** sobre el ojo o pídeselo al máster.
 
 > [!IMPORTANT]
-> **RoleMaster está en beta.** Ya se ha probado en el dispositivo: voces, dados en los tres sistemas,
-> secretos en el móvil, la salida manteniendo pulsado y cargar una partida guardada. Viene incluido en
-> el firmware 1.6.1 de la [Guía A](#🅰️-guía-a-tengo-un-esp-mosaico-nuevo-y-quiero-instalar-cogitador).
+> **RoleMaster está en beta.** Ya se ha probado en el dispositivo con varias partidas: voces, dados en
+> los tres sistemas, fichas y secretos en el móvil, turnos con cartel, guardar y cargar. Viene incluido en
+> el firmware 1.7.0 de la [Guía A](#🅰️-guía-a-tengo-un-esp-mosaico-nuevo-y-quiero-instalar-cogitador).
 
 ---
 
@@ -185,7 +186,7 @@ git clone https://github.com/surgatengit/servo_skull_cogitador_eye_gemini.git pr
 
 1. Entra en la página de **[Releases](https://github.com/surgatengit/servo_skull_cogitador_eye_gemini/releases/latest)**
    de este repositorio.
-2. Descarga el archivo **`cogitador-m01-v1.6.1.irisfw`**.
+2. Descarga el archivo **`cogitador-m01-v1.7.0.irisfw`**.
 3. Guárdalo dentro de la carpeta `esp-mosaico-vibe\projects\servocraneo_gemini_direct`.
 
 > [!TIP]
@@ -203,7 +204,7 @@ En la pantalla del ESP-Mosaico, entra en **Mis Ideas** y comprueba que aparece *
 2. En PowerShell, dentro de `esp-mosaico-vibe`, ejecuta:
 
 ```powershell
-python mosaico.py iris system-update --bundle projects/servocraneo_gemini_direct/cogitador-m01-v1.6.1.irisfw
+python mosaico.py iris system-update --bundle projects/servocraneo_gemini_direct/cogitador-m01-v1.7.0.irisfw
 ```
 
 3. La primera vez tardará un poco más (descarga sus herramientas). Espera a ver
