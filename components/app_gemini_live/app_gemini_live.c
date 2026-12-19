@@ -130,7 +130,7 @@ static bool is_legacy_model(const char *model)
     return strncmp(model, "gemini-2", 8) == 0 || strncmp(model, "gemini-3", 8) == 0;
 }
 
-/* gemini-4-live and gemini-3.8-live run functions NON_BLOCKING unless told
+/* gemini-live-1, gemini-4-live and gemini-3.8-live run functions NON_BLOCKING unless told
  * otherwise; Flash Live models are synchronous only. Co's functions return data
  * the model must wait for (dice, secrets, saves), so they block. */
 static bool wants_blocking_functions(const char *model)
@@ -166,7 +166,7 @@ static char *build_setup(struct app_gemini_live *gl)
         cJSON_AddStringToObject(part, "text", gl->system_instruction);
         cJSON_AddItemToArray(parts, part);
     }
-    /* No thinkingConfig is sent: 4 Live and 3.1 Flash Live keep their default
+    /* No thinkingConfig is sent: Live 1, 4 Live and 3.1 Flash Live keep their default
      * MINIMAL level (blocking functions and turnComplete work as before) and 3.8
      * Live rejects the field. */
     cJSON *decls = gl->function_declarations ? cJSON_Parse(gl->function_declarations) : NULL;

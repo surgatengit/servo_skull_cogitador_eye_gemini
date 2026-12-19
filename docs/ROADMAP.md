@@ -2,20 +2,11 @@
 
 Nada de esto está implementado. Cada punto necesita la confirmación del propietario y su rama.
 
-## 1. Gemini Live 1 y Gemini Live Duplex 1 (salieron el 2026-12-16)
+## 1. Gemini Live Duplex 1 (salió el 2026-12-16)
 
 Revisado el 2026-12-19 con la documentación oficial
-([Live 1](https://aistudio.google.com/docs/models/gemini-live-1),
-[Duplex 1](https://aistudio.google.com/docs/live-api/duplex),
-[límites](https://aistudio.google.com/docs/rate-limits)).
-
-**`gemini-live-1`: el sucesor natural de `gemini-4-live`.**
-- Mismo protocolo que usamos (`BidiGenerateContent`). Según la guía, basta con cambiar el nombre del
-  modelo y atender `GoAway`.
-- Diferencias: el audio proactivo va siempre activo (enviar `proactive_audio:false` da error) y
-  desaparece el diálogo afectivo.
-- Plan gratuito: 5 sesiones a la vez, 20 peticiones al día.
-- Prueba propuesta: ponerlo como modelo alternativo y comparar latencia, español y uso de funciones.
+([Duplex 1](https://aistudio.google.com/docs/live-api/duplex),
+[límites](https://aistudio.google.com/docs/rate-limits)). `gemini-live-1` ya es el modelo principal.
 
 **`gemini-live-duplex-1`: dúplex completo de verdad**, con interrupciones, «ajá» y vídeo a 1 fps
 mientras habla. Hoy no encaja con Cogitador:

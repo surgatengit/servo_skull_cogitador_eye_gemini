@@ -23,6 +23,7 @@ static const char *TAG = "app_secrets";
 #define API_KEY_MAX_LEN     (APP_SECRETS_API_KEY_CAPACITY - 1)
 
 static const char *const ALLOWED_MODELS[] = {
+    "gemini-live-1",
     "gemini-4-live",
     "gemini-3.8-live",
     "gemini-3.1-flash-live-preview",

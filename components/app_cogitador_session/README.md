@@ -50,8 +50,8 @@ closes the conversation and re-arms local listening.
 - UI sink callbacks run on the session task.
 - Silent-model watchdog: after `COGITADOR_SILENT_MODEL_VOICED_FRAMES` voiced uplink frames on a
   connection with no transcription or audio back, reconnect once per boot with the other
-  model (`app_gemini_live_swap_model`). Defaults (1.7.0): primary `gemini-4-live`, fallback
-  `gemini-3.1-flash-live-preview`.
+  model (`app_gemini_live_swap_model`). Defaults: primary `gemini-live-1`, fallback `gemini-4-live`
+  (it also takes over when the primary's free daily quota, 20 requests, runs out).
 - Personas, voice (`Sami`), language (`es-ES`), end-of-speech silence and models come from this
   component (Kconfig `COGITADOR_*`); a provisioned model override takes precedence.
 - Two personas (1.7.0), each a fresh Live connection (`app_gemini_live_set_persona`):

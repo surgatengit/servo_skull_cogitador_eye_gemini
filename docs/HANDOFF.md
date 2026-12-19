@@ -14,7 +14,8 @@ módulos). Ideas futuras: [ROADMAP.md](ROADMAP.md).
 - Probado en el dispositivo: voz, fotos (también tras reiniciar), rol, módulos y luces.
 - Repositorio: `github.com/surgatengit/servo_skull_cogitador_eye_gemini` (privado).
 - Dispositivo: ESP-Mosaico, Device ID `4553502d4952495301001c2904d11390`, Vibe Mode 0.5.1.
-- Modelo: `gemini-4-live` (voz Sami); alternativo `gemini-3.1-flash-live-preview` (Charon).
+- Modelo: `gemini-live-1` (voz Sami); alternativo `gemini-4-live`, que también entra si se agota
+  el cupo gratuito diario del Live 1 (20 peticiones).
 - Clave de API en la NVS del dispositivo (`cog_secret`), nunca en el repo.
 
 ## Entorno y comandos
@@ -100,5 +101,5 @@ Pruebas en PC: `powershell -File tools/host_tests/run.ps1`.
 ## Pendiente
 
 - Fusionar el PR #7 cuando lo decida el propietario.
-- Gemini Live 1 / Duplex 1 (2026-12-16): evaluado, ver [ROADMAP.md](ROADMAP.md).
+- Gemini Live Duplex 1 (2026-12-16): evaluado, no encaja hoy; ver [ROADMAP.md](ROADMAP.md).
 - Google Search sigue apagado por cuota (`tools/test_live_setup.py`, [GOOGLE_SEARCH.md](GOOGLE_SEARCH.md)).

@@ -25,7 +25,7 @@ except ImportError:
 
 ENDPOINT = ("wss://generativelanguage.googleapis.com/ws/"
             "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=")
-MODELS = ("gemini-4-live", "gemini-3.1-flash-live-preview")
+MODELS = ("gemini-live-1", "gemini-4-live", "gemini-3.1-flash-live-preview")
 # On-screen voices (cogitador_rol.c) and the legacy voice the 3.x fallback uses instead.
 VOICES = {"Sami": "Charon", "Brio": "Charon"}
 

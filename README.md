@@ -295,7 +295,7 @@ si el dispositivo va a cambiar de manos.
 | [docs/DESIGN.md](docs/DESIGN.md) | Diseño, requisitos y decisiones |
 | [docs/MODULOS.md](docs/MODULOS.md) | Ficha de los módulos y del hardware, con lo confirmado en el dispositivo |
 | [docs/GOOGLE_SEARCH.md](docs/GOOGLE_SEARCH.md) | Google Search: fuentes, cuotas, costes y pensamiento |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Ideas pendientes (Gemini Live 1 y Duplex, interrumpir hablando, base magnética…) |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Ideas pendientes (Gemini Live Duplex, interrumpir hablando, base magnética…) |
 
 ## 🛠️ Para desarrolladores
 
