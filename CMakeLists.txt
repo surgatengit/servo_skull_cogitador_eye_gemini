@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 set(MOSAICO_UTILS_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../submodule/esp-mosaico-utils")
 set(MOSAICO_BSP_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../submodule/esp-mosaico-bsp")
+# Registered like utils' Hello World template so ESP-IDF trusts esp_iris' idf.py extension.
+set(MOSAICO_ESP_IRIS_ROOT "${MOSAICO_UTILS_ROOT}/ESP-Iris")
 if(NOT SDKCONFIG)
     set(SDKCONFIG "${CMAKE_BINARY_DIR}/sdkconfig")
 endif()
@@ -9,6 +11,7 @@ if(NOT SDKCONFIG_DEFAULTS)
 endif()
 include("${MOSAICO_UTILS_ROOT}/mosaico-tools/cmake/gsp_compiler.cmake")
 list(APPEND EXTRA_COMPONENT_DIRS
+    "${MOSAICO_ESP_IRIS_ROOT}/components/esp_iris"
     "${MOSAICO_UTILS_ROOT}/mosaico-tools/components/esp_mosaico_app_recovery"
     "${MOSAICO_UTILS_ROOT}/mosaico-tools/components/esp_mosaico_gsp_bundle"
     "${MOSAICO_UTILS_ROOT}/mosaico-tools/components/esp_mosaico_gsp_iris")

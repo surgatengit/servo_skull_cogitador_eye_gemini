@@ -293,6 +293,7 @@ si el dispositivo va a cambiar de manos.
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Estado actual del proyecto y cómo retomarlo |
 | [docs/INSTALL.md](docs/INSTALL.md) | Instalación, restauración, auditoría de seguridad y todas las pruebas físicas |
 | [docs/DESIGN.md](docs/DESIGN.md) | Diseño, requisitos y decisiones |
+| [docs/MODULOS.md](docs/MODULOS.md) | Ficha de los módulos y del hardware, con lo confirmado en el dispositivo |
 | [docs/GOOGLE_SEARCH.md](docs/GOOGLE_SEARCH.md) | Google Search: fuentes, cuotas, costes y pensamiento |
 | [docs/RESEARCH.md](docs/RESEARCH.md) | Proyectos de referencia y propuesta por fases |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Ampliaciones futuras (Extended Thinking, base magnética…) |
@@ -304,9 +305,10 @@ si el dispositivo va a cambiar de manos.
 | Componente | Responsabilidad |
 |---|---|
 | [`app_cogitador_eye`](components/app_cogitador_eye/README.md) | Ojo mecánico GSP (iris, parpadeo, colores, toque, galería, hasta 10 dados, secretos, botones de voz y de dados); también corre en el simulador |
-| [`app_cogitador_session`](components/app_cogitador_session/README.md) | Máquina de estados de la conversación; herramientas `capturar_imagen`, `tirar_dados`, `preparar_tirada`, `cambiar_voz`, `modo_rol`, `mostrar_secreto`, `estado_jugadores`, `actualizar_ficha`, `guardar_partida` y `cargar_partida`; galería |
+| [`app_cogitador_session`](components/app_cogitador_session/README.md) | Máquina de estados de la conversación; herramientas `capturar_imagen`, `consultar_modulos`, `tirar_dados`, `preparar_tirada`, `cambiar_voz`, `modo_rol`, `mostrar_secreto`, `estado_jugadores`, `actualizar_ficha`, `guardar_partida` y `cargar_partida`; galería |
 | [`app_gemini_live`](components/app_gemini_live/README.md) | Cliente Gemini Live por WSS (setup, audio, imágenes, herramientas, reanudación, grounding) |
 | [`app_camera`](components/app_camera/README.md) | Fotos bajo demanda: cámara izquierda, reset del sensor, PPA y JPEG por hardware |
+| [`app_modules`](components/app_modules/README.md) | Qué módulo hay en cada ranura, con el gestor de módulos oficial del BSP; aviso en pantalla y respuesta para Co |
 | [`app_photos`](components/app_photos/README.md) | Últimas 10 fotos en la partición `photos` |
 | [`app_rol_web`](components/app_rol_web/README.md) | Página del móvil para los secretos del modo rol (solo mientras dura) |
 | [`app_audio`](components/app_audio/README.md) | ES8311: captura 48k→16k y reproducción 24k→48k |
@@ -321,11 +323,16 @@ Este repositorio va en `esp-mosaico-vibe/projects/servocraneo_gemini_direct/` (u
 `../../submodule/esp-mosaico-utils` y `../../submodule/esp-mosaico-bsp`), con ESP-IDF en el commit
 `7b9cc1ac79f865983f59bb8ff3ff43eb74ff1dbe` para `esp32s31`.
 
-Copias mínimas en `third_party/` (Apache-2.0), comprobadas con `python tools/check_bsp_fork.py`:
-el BSP con un cambio para la memoria DMA de la pantalla (`COGITADOR_FORK.md`) y `mosaico_module_camera`
-con el arreglo oficial de PWDN `b60f5d8`. Los submódulos no se modifican.
+Usa el BSP oficial del submódulo tal cual (desde `9221601`: DMA directo de PSRAM en la pantalla y
+secuencia de `CAM_RESET`/PWDN en la cámara). Ya no hay copias en `third_party/`. Los submódulos no se
+modifican.
 
 ### Compilar, simular e instalar (desde la raíz del espacio de trabajo)
+
+> **Si la ruta del espacio de trabajo tiene espacios** (p. ej. `1 proyectos`), desde GSP 1.12.1 la
+> compilación dentro de `build/` falla al enlazar. Usa `pwsh -File projects/servocraneo_gemini_direct/tools/build_bundle.ps1`
+> (compila en `C:\cogitador-build`) e instala con
+> `python mosaico.py iris system-update --bundle C:\cogitador-build\servocraneo_gemini_direct-system-update.irisfw`.
 
 ```powershell
 $env:IDF_CONFIGDEP_ENABLE = "0"   # la ruta del espacio de trabajo contiene espacios

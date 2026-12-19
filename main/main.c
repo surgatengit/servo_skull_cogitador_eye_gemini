@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "app_display.h"
+#include "app_modules.h"
 #include "app_secrets.h"
 #include "app_cogitador_eye.h"
 #include "app_cogitador_session.h"
@@ -143,6 +144,12 @@ static void wifi_changed(app_wifi_state_t state, void *ctx)
     app_cogitador_session_wifi_changed((int)state);
 }
 
+static void module_changed(app_module_slot_t slot, void *ctx)
+{
+    (void)ctx;
+    app_cogitador_session_module_changed((int)slot);
+}
+
 static void secrets_changed(void *ctx)
 {
     (void)ctx;
@@ -243,5 +250,8 @@ void app_main(void)
         }
         return;
     }
+    /* After the session queue exists: module changes become status notices. A
+     * failure only costs the module report; the camera still claims its slot. */
+    ESP_ERROR_CHECK_WITHOUT_ABORT(app_modules_start(module_changed, NULL));
     ESP_LOGI(TAG, "Cogitador M-01 GEMINI DIRECT started");
 }

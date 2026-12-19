@@ -19,6 +19,8 @@ static const char *TAG = "app_audio";
 
 #define BUS_RATE_HZ          48000
 #define BUS_CHANNELS         2
+#define BUS_CHANNEL_MASK     0x3   /* both slots of the stereo bus */
+#define BUS_MCLK_MULTIPLE    256
 #define CAPTURE_FRAMES       (APP_AUDIO_MIC_FRAME * (BUS_RATE_HZ / APP_AUDIO_MIC_RATE_HZ)) /* 1920 */
 #define PLAY_IN_SAMPLES      480                                                           /* 20 ms @24k */
 #define PLAY_RATIO           (BUS_RATE_HZ / APP_AUDIO_SPK_RATE_HZ)                         /* 2 */
@@ -289,7 +291,10 @@ esp_err_t app_audio_start(const app_audio_config_t *config)
         .sample_rate = BUS_RATE_HZ,
         .bits_per_sample = 16,
         .channel = BUS_CHANNELS,
-        .channel_mask = 0,
+        /* esp_codec_dev 2.0 warns when these are left at 0; state the values
+         * it would default to (both I2S slots, MCLK = 256 x LRCK). */
+        .channel_mask = BUS_CHANNEL_MASK,
+        .mclk_multiple = BUS_MCLK_MULTIPLE,
     };
     esp_err_t err = codec_err(esp_codec_dev_open(s_audio.mic, &info), "open microphone");
     if (err == ESP_OK) {

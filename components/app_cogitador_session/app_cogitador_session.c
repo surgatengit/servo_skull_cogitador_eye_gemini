@@ -9,6 +9,7 @@
 #include "app_audio.h"
 #include "app_camera.h"
 #include "app_gemini_live.h"
+#include "app_modules.h"
 #include "app_photos.h"
 #include "app_rol_web.h"
 #include "app_secrets.h"
@@ -77,6 +78,8 @@ static const char *TAG = "cog_session";
 #define TOOL_LOAD               "cargar_partida"
 #define TOOL_TURN               "pedir_turno"
 #define TOOL_END                "terminar_partida"
+#define TOOL_MODULES            "consultar_modulos"
+#define MODULES_TEXT_CAPACITY   512
 #define TOOL_ARGS_CAPACITY      6144    /* function call arguments (JSON): the saved-game summary */
 #define ROLE_IDLE_TIMEOUT_US    ((int64_t)CONFIG_COGITADOR_ROLE_IDLE_TIMEOUT_S * 1000 * 1000)
 #define PLAYER_TEXT_CAPACITY    256     /* one player roll as text (10 dice fit) */
@@ -109,6 +112,9 @@ static const char CO_PERSONA[] =
     "piden tirar dados, usa siempre tirar_dados y nunca inventes un resultado."
     " Si te piden jugar una partida de rol, o continuar una partida guardada, llama a modo_rol y "
     "despídete con una sola frase corta: un máster de rol toma el relevo."
+    " Tienes dos ranuras para módulos, izquierda y derecha. Si te preguntan qué tienes "
+    "conectado, si tienes cámara o por cualquier módulo, llama a consultar_modulos y responde "
+    "con lo que devuelva: nunca lo supongas."
     " Todo es hablado: sin títulos, listas ni símbolos."
 #if CONFIG_COGITADOR_GOOGLE_SEARCH
     SEARCH_RULE
@@ -237,6 +243,7 @@ typedef enum {
     EV_TOOL,        /* value = tool slot */
     EV_GALLERY,     /* value = app_cogitador_session_gallery_t */
     EV_ACTION,      /* value = app_cogitador_session_action_t */
+    EV_MODULE,      /* value = app_module_slot_t */
 } event_kind_t;
 
 /* Dice parameters shared by tirar_dados and preparar_tirada. */
@@ -289,7 +296,11 @@ static const char CO_FUNCTIONS[] =
     "{\"name\":\"" TOOL_ROLE "\","
     "\"description\":\"Empieza el modo rol: al terminar tu frase, Co se reconecta con un "
     "máster de rol que dirige la partida (se pierde lo hablado). Úsala también para "
-    "continuar una partida guardada.\"}"
+    "continuar una partida guardada.\"},"
+    "{\"name\":\"" TOOL_MODULES "\","
+    "\"description\":\"Dice qué módulo hay ahora mismo en cada ranura de Co (izquierda y "
+    "derecha), según el gestor de módulos, y qué puedes hacer con cada uno. Úsala siempre que "
+    "pregunten qué tienes conectado o si tienes cámara.\"}"
     "]";
 
 /* Functions of the role master (1.7.0). */
@@ -1504,6 +1515,8 @@ static void run_capture(const tool_slot_t *slot)
         }
     } else if (err == ESP_ERR_NOT_FOUND) {
         answer_tool(slot, "{\"error\":\"No hay ninguna cámara conectada en la ranura izquierda.\"}");
+    } else if (err == ESP_ERR_NOT_SUPPORTED) {
+        answer_tool(slot, "{\"error\":\"En la ranura izquierda hay otro módulo, no la cámara.\"}");
     } else {
         ESP_LOGW(TAG, "capture failed (%s)", esp_err_to_name(err));
         answer_tool(slot, "{\"error\":\"La cámara no ha podido tomar la imagen.\"}");
@@ -1742,6 +1755,20 @@ static void saved_title(char *out, size_t cap)
     free(json);
 }
 
+/* consultar_modulos: what the official module manager sees in each slot now. */
+static void run_modules(const tool_slot_t *slot)
+{
+    char text[MODULES_TEXT_CAPACITY];
+    app_modules_describe(text, sizeof(text));
+    ESP_LOGI(TAG, "modules: %s", text);
+    cJSON *root = cJSON_CreateObject();
+    if (!cJSON_AddStringToObject(root, "result", text)) {
+        cJSON_Delete(root);
+        root = NULL; /* answer_json sends the fallback */
+    }
+    answer_json(slot, root, "{\"error\":\"Sin memoria para describir los módulos.\"}");
+}
+
 static void run_status(const tool_slot_t *slot)
 {
     cJSON *root = cJSON_CreateObject();
@@ -1915,6 +1942,8 @@ static void run_tool(int index)
         run_save(slot, args);
     } else if (open && strcmp(slot->name, TOOL_LOAD) == 0) {
         run_load(slot, args);
+    } else if (open && strcmp(slot->name, TOOL_MODULES) == 0) {
+        run_modules(slot);
     } else if (open) {
         ESP_LOGW(TAG, "unknown function %s", slot->name);
         if (s.persona == PERSONA_MASTER && strstr(slot->name, "secret")) {
@@ -2155,6 +2184,14 @@ static void session_task(void *arg)
             case EV_ACTION:
                 on_action((app_cogitador_session_action_t)ev.value);
                 break;
+            case EV_MODULE: {
+                /* A module plugged, identified or removed: both slots on the status
+                 * line, so two changes at once (boot) do not hide each other. */
+                char text[STATUS_CAPACITY];
+                app_modules_status_text(text, sizeof(text));
+                show_notice(text);
+                break;
+            }
             case EV_WAKE:
                 if (s.state == ST_CLOSED) {
                     gallery_close();
@@ -2291,6 +2328,11 @@ void app_cogitador_session_action(app_cogitador_session_action_t action)
 void app_cogitador_session_wifi_changed(int app_wifi_state)
 {
     post(EV_WIFI, app_wifi_state, 0);
+}
+
+void app_cogitador_session_module_changed(int slot)
+{
+    post(EV_MODULE, slot, 0);
 }
 
 void app_cogitador_session_secrets_changed(void)
