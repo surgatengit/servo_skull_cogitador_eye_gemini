@@ -13,7 +13,7 @@ always verified), `espressif/cjson` (PSRAM allocator) and Mbed TLS base64.
   and `sessionResumption` (with the latest handle on reconnects). With
   `config.google_search`, also `tools: [{"googleSearch":{}}]` (native Grounding with
   Google Search, executed by Google; no `toolResponse` needed). No `thinkingConfig`
-  is sent (`gemini-3.8-live` rejects it; `gemini-4-live` and 3.1 keep their default `MINIMAL`,
+  is sent (`gemini-3.8-live` rejects it; `gemini-live-1`, `gemini-4-live` and 3.1 keep their default `MINIMAL`,
   where blocking functions and `turnComplete` work as before).
 - 1.7.0: `config.silence_ms` (or `app_gemini_live_set_persona()`) adds
   `automaticActivityDetection.silenceDurationMs` (server default about 800 ms). On 2.x/3.x
@@ -37,8 +37,8 @@ always verified), `espressif/cjson` (PSRAM allocator) and Mbed TLS base64.
 - `usageMetadata`: one INFO line per finished turn (`turn usage: prompt response tool thoughts total`).
 - Functions (1.4.0): `config.function_declarations` (a JSON array) is declared as
   `tools[].functionDeclarations`. Since 1.7.0 each declaration without `behavior` gets
-  `"behavior":"BLOCKING"` on every model except Flash Live (synchronous only): `gemini-4-live`
-  and `gemini-3.8-live` run functions NON_BLOCKING by default, and Co's results (dice, saves)
+  `"behavior":"BLOCKING"` on every model except Flash Live (synchronous only): `gemini-live-1`,
+  `gemini-4-live` and `gemini-3.8-live` run functions NON_BLOCKING by default, and Co's results (dice, saves)
   must arrive before the model goes on.
   - Each `toolCall.functionCalls[]` raises `APP_GL_EVT_TOOL_CALL` (`tool_id`, `tool_name`, args JSON
     in `text`).

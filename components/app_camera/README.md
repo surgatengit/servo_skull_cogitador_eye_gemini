@@ -7,9 +7,11 @@ Kconfig: `COGITADOR_CAMERA*`.
 ## Pipeline (`app_camera_capture_jpeg`)
 
 1. `mosaico_camera_new/open/start_stream`. This uses the BSP `mosaico_module_camera`, vendored
-   verbatim in `third_party/`. The capture is requested as 1280×720 UYVY with 2 buffers, which both
-   module versions support.
-   - Between `new` and `open`, with `COGITADOR_CAMERA_SENSOR_RESET` (default y), the sensor gets a
+   from the workspace submodule (official BSP, 6286e01 or later: the module holds `CAM_RESET` low through
+   the PWDN pulse on every `new` and asserts it again on delete). The capture is requested as
+   1280×720 UYVY with 2 buffers, which both module versions support.
+   - Legacy workaround, off by default since the BSP update: between `new` and `open`, with
+     `COGITADOR_CAMERA_SENSOR_RESET` (default n), the sensor gets a
      hardware reset (10 ms low on `CAM_RESET`, GPIO53, per the official V1.4 schematic; the driver
      ignores this pin), then a soft reset (`ESP_CAM_SENSOR_IOC_SW_RESET`), and its format is
      written again. A software restart does
@@ -25,6 +27,11 @@ Kconfig: `COGITADOR_CAMERA*`.
    - The pure function is tested on the PC (`tools/host_tests/run.ps1`).
 4. Return the frame and **delete the camera**. This releases the DMA buffers, the module lease and
    the USB Serial/JTAG pads (camera D2 = GPIO33). Cogitador's `iris` link uses USB-OTG and is not affected.
+   Then GPIO34 (flash gate), GPIO48 (CAM_PWDN) and GPIO53 (CAM_RESET) go back to the reset state
+   (`gpio_reset_pin`: pull-up, no output). The BSP keeps driving them after `del` and never frees
+   their reservation, which logged `gpio: conflict found` on every later still and would keep
+   driving left-slot pins that the joystick, interact, relay, matrix LED and ToF modules use if the
+   camera were swapped without a restart. Pins are touched only when a camera board is in the slot.
 5. **Hardware JPEG** (`esp_driver_jpeg`), RGB565 in and YUV420 out. Quality steps 80, 65, 50, 35, 20
    until the still fits `max_bytes` (`COGITADOR_CAMERA_JPEG_MAX_KB`, 24 KiB by default).
 
@@ -34,9 +41,12 @@ Kconfig: `COGITADOR_CAMERA*`.
 - The returned `data` stays valid until the next capture.
 - Buffers are allocated on the first call and kept, in PSRAM with JPEG/DMA2D alignment: an RGB565
   frame of 150 KiB and a 64 KiB JPEG output.
-- The module manager (`mosaico_module_mgr`) starts on the first capture and keeps two 4 KiB tasks.
-- Errors: `ESP_ERR_NOT_FOUND` when no camera module is detected (1.5 s discovery);
-  `ESP_ERR_INVALID_SIZE` when the JPEG does not fit even at quality 20.
+- The module manager (`mosaico_module_mgr`) is started at boot by `app_modules` (two 4 KiB tasks);
+  the camera's own `mosaico_module_mgr_init(NULL)` call then finds it running.
+- Errors: `ESP_ERR_NOT_FOUND` when the left slot is empty (1.5 s discovery);
+  `ESP_ERR_NOT_SUPPORTED` when another official module sits there (its pins are not touched);
+  `ESP_FAIL` when a camera board is there but does not start; `ESP_ERR_INVALID_SIZE` when the JPEG
+  does not fit even at quality 20. The session turns each case into a spoken reason.
 - Nothing is stored and there is no video stream. The module's red LED lights while the camera is
   open.
 
@@ -57,4 +67,4 @@ Kconfig: `COGITADOR_CAMERA*`.
 
 At CMake configure time, `mosaico_module_camera` patches ESP-IDF's DVP driver (`esp_driver_cam`)
 in `$IDF_PATH`, and the SC101IOT sensor in `managed_components`. That was the owner's decision on
-2026-11-25: see `docs/HANDOFF.md` §5.
+2026-11-25: see `docs/HANDOFF.md`, "Trampas conocidas".

@@ -27,8 +27,9 @@ typedef struct {
  * DMA buffers, lease or USB Serial/JTAG claim stay held. Blocking (about 1-2 s);
  * call from one application task only. Buffers live in PSRAM and are reused.
  *
- * @return ESP_OK, ESP_ERR_NOT_FOUND (no camera module), ESP_ERR_INVALID_SIZE (JPEG
- *         does not fit even at the lowest quality), or the driver error.
+ * @return ESP_OK, ESP_ERR_NOT_FOUND (left slot empty), ESP_ERR_NOT_SUPPORTED (another
+ *         module in the left slot), ESP_ERR_INVALID_SIZE (JPEG does not fit even at the
+ *         lowest quality), ESP_FAIL (camera present but did not start) or the driver error.
  */
 esp_err_t app_camera_capture_jpeg(size_t max_bytes, app_camera_still_t *out);
 

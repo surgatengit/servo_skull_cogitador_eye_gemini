@@ -12,7 +12,9 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "linux/videodev2.h"
+#include "driver/gpio.h"
 #include "mosaico_module_camera.h"
+#include "mosaico_module_mgr.h"
 #include "sdkconfig.h"
 
 #if CONFIG_COGITADOR_CAMERA_SENSOR_RESET
@@ -26,8 +28,6 @@
 #include "esp_video_ioctl.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-
-#include "driver/gpio.h"
 
 #define SENSOR_RESET_SETTLE_MS  20   /* driver waits 5 ms; esp32-camera waits 50 */
 #define SENSOR_RESET_LOW_MS     10
@@ -233,6 +233,46 @@ static esp_err_t reset_sensor(void)
 }
 #endif
 
+/* Pins the BSP camera drives as outputs once it owns the board (esp-mosaico-bsp
+ * 9221601): flash gate GPIO34, CAM_PWDN GPIO48 and CAM_RESET GPIO53. Its release
+ * path keeps driving them and never revokes their GPIO reservation, so every new
+ * camera logs "gpio: conflict found", and 48/53 are left-slot connector pins that
+ * the joystick, interact, relay, matrix LED and ToF modules also use. After each
+ * still they go back to the reset state, as the BSP ToF driver does for XSHUT:
+ * pull-up, no output (flash off, sensor in power-down until the next
+ * mosaico_camera_new() sequences RESET/PWDN again). */
+static const gpio_num_t CAMERA_DRIVEN_PINS[] = { GPIO_NUM_34, GPIO_NUM_48, GPIO_NUM_53 };
+
+static void release_camera_pins(void)
+{
+    for (size_t i = 0; i < sizeof(CAMERA_DRIVEN_PINS) / sizeof(CAMERA_DRIVEN_PINS[0]); ++i) {
+        const esp_err_t err = gpio_reset_pin(CAMERA_DRIVEN_PINS[i]);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "GPIO%d reset failed (%s)", (int)CAMERA_DRIVEN_PINS[i], esp_err_to_name(err));
+        }
+    }
+}
+
+typedef enum {
+    LEFT_SLOT_EMPTY,
+    LEFT_SLOT_CAMERA,
+    LEFT_SLOT_OTHER,
+} left_slot_t;
+
+/* What sits in the left slot. Only a camera board can have had its pins touched
+ * by a failed mosaico_camera_new() (its slot claim comes first); with no module
+ * or another module the pins are never ours to reset. */
+static left_slot_t left_slot_contents(void)
+{
+    mosaico_module_mgr_info_t info;
+    if (mosaico_module_mgr_get_info(MOSAICO_MODULE_MGR_SLOT_LEFT, &info) != ESP_OK ||
+            info.presence != MOSAICO_MODULE_PRESENCE_PRESENT) {
+        return LEFT_SLOT_EMPTY;
+    }
+    return (info.descriptor_state == MOSAICO_MODULE_DESCRIPTOR_VALID &&
+            info.eeprom.board_type == MOSAICO_BOARD_TYPE_CAMERA) ? LEFT_SLOT_CAMERA : LEFT_SLOT_OTHER;
+}
+
 /* Open, settle, grab one frame, convert it, and always release the camera. */
 static esp_err_t grab_converted_frame(void)
 {
@@ -247,8 +287,22 @@ static esp_err_t grab_converted_frame(void)
     mosaico_camera_handle_t camera = NULL;
     esp_err_t err = mosaico_camera_new(&cfg, &camera);
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "no camera module (%s)", esp_err_to_name(err));
-        return (err == ESP_ERR_NO_MEM) ? err : ESP_ERR_NOT_FOUND;
+        switch (left_slot_contents()) {
+        case LEFT_SLOT_CAMERA:
+            /* The board is there but did not start: undo any pin it drove. */
+            ESP_LOGW(TAG, "camera module did not start (%s)", esp_err_to_name(err));
+            if (!camera) {
+                release_camera_pins();
+            }
+            return (err == ESP_ERR_NO_MEM) ? err : ESP_FAIL;
+        case LEFT_SLOT_OTHER:
+            ESP_LOGW(TAG, "left slot holds another module, not a camera");
+            return ESP_ERR_NOT_SUPPORTED;
+        case LEFT_SLOT_EMPTY:
+        default:
+            ESP_LOGW(TAG, "no camera module (%s)", esp_err_to_name(err));
+            return (err == ESP_ERR_NO_MEM) ? err : ESP_ERR_NOT_FOUND;
+        }
     }
     mosaico_camera_frame_t frame = { 0 };
     bool borrowed = false;
@@ -275,6 +329,8 @@ static esp_err_t grab_converted_frame(void)
     const esp_err_t del_err = mosaico_camera_del(camera); /* stops, closes, releases USJ pads */
     if (del_err != ESP_OK) {
         ESP_LOGE(TAG, "camera cleanup failed (%s)", esp_err_to_name(del_err));
+    } else {
+        release_camera_pins();
     }
     return err != ESP_OK ? err : del_err;
 }

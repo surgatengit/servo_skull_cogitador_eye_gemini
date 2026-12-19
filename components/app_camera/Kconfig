@@ -53,14 +53,16 @@ menu "Cogitador M-01 camera (on-demand stills)"
         default 8
 
     config COGITADOR_CAMERA_SENSOR_RESET
-        bool "Reset the sensor before every still"
-        default y
+        bool "Extra sensor reset before every still (legacy workaround)"
+        default n
         help
-            The camera board is not power-cycled by a software restart, and
-            esp_video never resets the sensor. Without this the SC101IOT gives
-            no frames after `iris restart` until the board is switched off.
-            Pulses CAM_RESET (GPIO53, active low), sends
-            ESP_CAM_SENSOR_IOC_SW_RESET and writes the format again.
+            Off by default since the official BSP camera (esp-mosaico-bsp
+            6286e01) owns CAM_RESET: it holds RESET low through the PWDN pulse
+            on every mosaico_camera_new() and asserts it again on delete.
+            Turning this on pulses CAM_RESET (GPIO53, active low), leaves the
+            pin as an input, sends ESP_CAM_SENSOR_IOC_SW_RESET and writes the
+            format again; that takes the pin away from the BSP's teardown
+            reset. Enable only if photos fail after `iris restart` again.
 
     config COGITADOR_CAMERA_BOOT_TEST
         bool "Diagnostic: take one test still 8 s after boot (not sent)"

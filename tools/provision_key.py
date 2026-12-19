@@ -45,7 +45,7 @@ VOICES = ("Sami", "Brio", "Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", 
           "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", "Algenib",
           "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux", "Pulcherrima",
           "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat")
-MODELS = ("gemini-4-live", "gemini-3.8-live", "gemini-3.1-flash-live-preview")
+MODELS = ("gemini-live-1", "gemini-4-live", "gemini-3.8-live", "gemini-3.1-flash-live-preview")
 KEY_PATTERN = re.compile(r"^[A-Za-z0-9._-]{30,128}$")
 
 PROJECT = Path(__file__).resolve().parents[1]

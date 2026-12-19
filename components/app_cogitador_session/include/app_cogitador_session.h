@@ -94,6 +94,9 @@ void app_cogitador_session_action(app_cogitador_session_action_t action);
 /** Wi-Fi state notification (app_wifi_state_t value). Non-blocking. */
 void app_cogitador_session_wifi_changed(int app_wifi_state);
 
+/** A module slot settled on new contents (app_module_slot_t value). Non-blocking. */
+void app_cogitador_session_module_changed(int slot);
+
 /** Secrets (API key/model/voice) changed via provisioning RPC. Non-blocking. */
 void app_cogitador_session_secrets_changed(void);
 

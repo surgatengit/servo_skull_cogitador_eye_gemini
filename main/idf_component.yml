@@ -2,18 +2,28 @@ dependencies:
   idf: ">=6.2"
   esp-mosaico-bsp:
     version: "*"
-    # Cogitador fork of the BSP at submodule commit 5f88b91 with one change; see
-    # third_party/esp-mosaico-bsp/COGITADOR_FORK.md and tools/check_bsp_fork.py.
-    override_path: "../third_party/esp-mosaico-bsp"
-  # Verbatim BSP camera component (fase 2), resolving esp-mosaico-bsp to the fork.
-  # It patches ESP-IDF's DVP driver at configure time (owner's decision, HANDOFF §5).
+    # Official BSP from the workspace submodule (9221601+). Since d9774e5 the CO5300
+    # panel uses direct PSRAM DMA, which replaced the Cogitador fork (HANDOFF §5).
+    override_path: "../../../submodule/esp-mosaico-bsp/components/esp-mosaico-bsp"
+  # Official BSP camera component (6286e01 sequences CAM_RESET/PWDN). It patches
+  # ESP-IDF's DVP driver at configure time (owner's decision, HANDOFF §5).
   mosaico_module_camera:
     version: "*"
-    override_path: "../third_party/mosaico_module_camera"
+    override_path: "../../../submodule/esp-mosaico-bsp/components/mosaico_module_camera"
+  # Official module manager (both slots, EEPROM descriptors). The camera component
+  # pulls the same copy; app_modules uses it directly, so it is declared here too.
+  mosaico_module_mgr:
+    version: "*"
+    override_path: "../../../submodule/esp-mosaico-bsp/components/mosaico_module_mgr"
+  # Official Interaction module driver (six WS2812 LEDs, buttons, PIR, light, IR).
+  mosaico_module_interact:
+    version: "*"
+    override_path: "../../../submodule/esp-mosaico-bsp/components/mosaico_module_interact"
   esp_iris:
     version: "*"
     override_path: "../../../submodule/esp-mosaico-utils/ESP-Iris/components/esp_iris"
-  espressif/esp-gsp: "==1.5.1"
+  # Must match utils' esp_mosaico_gsp_bundle / esp_mosaico_gsp_iris pins.
+  espressif/esp-gsp: "==1.12.1"
   # Camera: validated with esp_video 2.5.0 (the version openai-live-esp32 uses with
   # this BSP commit). The test 12 failure was USB Serial/JTAG, not 2.6.0; moving
   # to a newer esp_video needs a new photo test.

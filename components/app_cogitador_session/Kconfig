@@ -2,21 +2,21 @@ menu "Cogitador M-01 Gemini Direct"
 
     config COGITADOR_GEMINI_MODEL
         string "Primary Gemini Live model"
-        default "gemini-4-live"
+        default "gemini-live-1"
         help
             Model used for new conversations. A provisioned override
             (RPC set_model) takes precedence without recompiling.
-            gemini-4-live (2026-12-02) replaces gemini-3.8-live: same endpoint,
-            0.39 s to first audio. Functions are declared BLOCKING for it.
-            gemini-3.8-live accepted setup but never transcribed or answered
-            over a raw WebSocket in the 2026-11-24 hardware tests.
+            gemini-live-1 (stable, 2026-12-16) follows gemini-4-live on the same
+            endpoint with the same voices; functions are declared BLOCKING for
+            it (default MINIMAL thinking). Free tier: 5 RPM, 20 RPD.
 
     config COGITADOR_GEMINI_FALLBACK_MODEL
         string "Fallback Gemini Live model"
-        default "gemini-3.1-flash-live-preview"
+        default "gemini-4-live"
         help
-            Used after repeated setup failures, or once per boot when the
-            active model stays silent while the user speaks.
+            Used after repeated setup failures (also when the primary's daily
+            quota runs out), or once per boot when the active model stays
+            silent while the user speaks.
 
     config COGITADOR_SILENT_MODEL_VOICED_FRAMES
         int "Voiced 40 ms frames without transcription before swapping model"
@@ -38,7 +38,7 @@ menu "Cogitador M-01 Gemini Direct"
         string "Prebuilt voice"
         default "Sami"
         help
-            One of the on-screen voices (Sami, Brio), both Gemini 4 Live only.
+            One of the on-screen voices (Sami, Brio): Gemini Live 1 and 4 Live only.
             3.x fallback models speak with Charon (table in cogitador_rol.c).
 
     config COGITADOR_CO_SILENCE_MS
