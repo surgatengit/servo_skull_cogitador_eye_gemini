@@ -298,7 +298,7 @@ Pendiente de la búsqueda discreta, si se activa con cuota disponible:
 
 ### Prueba 11 (pendiente de autorización): 1.3.0, memoria DMA de la pantalla
 
-Rama `feat/display-dma` (RESEARCH.md, fase 1). Cambios:
+Rama `feat/display-dma`. Cambios:
 - copia del BSP con `trans_queue_depth = 2`;
 - aviso de reservas fallidas en el `diag`.
 
@@ -332,7 +332,7 @@ la cámara, el AEC o «Hola ESP» durante la respuesta.
 
 ### Prueba 12 (pendiente de autorización): 1.4.0, foto bajo demanda
 
-Rama `feat/camera` (RESEARCH.md, fase 2). Requisito previo opcional: ejecutar
+Rama `feat/camera`. Requisito previo opcional: ejecutar
 `python tools/test_live_setup.py` y comprobar que «functionDeclarations capturar_imagen» sale
 **ACEPTADO** con los dos modelos.
 

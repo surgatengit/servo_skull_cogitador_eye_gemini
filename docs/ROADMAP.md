@@ -1,89 +1,65 @@
-# Cogitador M-01 — Ampliaciones futuras (no implementadas)
+# Cogitador M-01 — ideas pendientes
 
-Registro de ideas aprobadas para estudio. **Nada de este documento está implementado** en 1.2.0.
-Cada punto necesita diseño propio, la confirmación del propietario y su propia rama.
-Notas redactadas el 2026-11-25.
+Nada de esto está implementado. Cada punto necesita la confirmación del propietario y su rama.
 
-## 1. Cámara oficial con capturas bajo demanda
+## 1. Gemini Live 1 y Gemini Live Duplex 1 (salieron el 2026-12-16)
 
-**Objetivo.** Que Cogitador pueda «mirar» cuando el usuario lo pida («Co, ¿qué ves?»): una única
-fotografía enviada a Gemini Live. Sin vídeo continuo y sin capturas en segundo plano.
+Revisado el 2026-12-19 con la documentación oficial
+([Live 1](https://aistudio.google.com/docs/models/gemini-live-1),
+[Duplex 1](https://aistudio.google.com/docs/live-api/duplex),
+[límites](https://aistudio.google.com/docs/rate-limits)).
 
-**Hardware y software disponibles** (BSP `esp-mosaico-bsp`, componente `mosaico_module_camera`):
+**`gemini-live-1`: el sucesor natural de `gemini-4-live`.**
+- Mismo protocolo que usamos (`BidiGenerateContent`). Según la guía, basta con cambiar el nombre del
+  modelo y atender `GoAway`.
+- Diferencias: el audio proactivo va siempre activo (enviar `proactive_audio:false` da error) y
+  desaparece el diálogo afectivo.
+- Plan gratuito: 5 sesiones a la vez, 20 peticiones al día.
+- Prueba propuesta: ponerlo como modelo alternativo y comparar latencia, español y uso de funciones.
 
-- Submódulo de cámara DVP OV3640 o SC101IOT, solo en la **ranura izquierda**. Se detecta y se
-  reserva automáticamente (EEPROM 0x50) y se expone como `/dev/video2`.
-- API: `mosaico_camera_new/open/start_stream/get_frame/return_frame/stop_stream/close/del`.
-  Los fotogramas son UYVY con dos búferes. Hay codificación y decodificación JPEG por hardware y
-  rotación con el PPA.
-- El componente aplica en CMake un **parche a ESP-IDF** (estabilidad de captura DVP). Hay que evaluarlo
-  frente a la regla de no modificar el ESP-IDF fijado.
+**`gemini-live-duplex-1`: dúplex completo de verdad**, con interrupciones, «ajá» y vídeo a 1 fps
+mientras habla. Hoy no encaja con Cogitador:
+- **Otro protocolo** (Live Interactions API: `POST /v1beta/interactions` y después
+  `wss://…/v1beta/interactions/live`, con eventos distintos). Habría que reescribir `app_gemini_live`.
+- **Exige cancelación de eco.** Sin ella el modelo se oye a sí mismo, y el ES8311 del BSP no da
+  referencia (ver punto 2).
+- Hay que mandar silencio cada 100–500 ms aunque no se hable, o la sesión se para.
+- Funciones solo asíncronas: el modelo sigue hablando mientras corren y puede dar por hecho un resultado.
+- Pensado para inglés: el español «puede variar».
+- Plan gratuito: **5 sesiones al día y 1 a la vez**. De pago, se cobra por minuto de sesión
+  (0,09 $/min), con los silencios incluidos.
+- Las condiciones de la API exigen el plan de pago para ofrecer clientes a usuarios del EEE. El uso
+  personal del dueño probablemente no cuenta como ofrecerlo, pero no está confirmado.
 
-**Protocolo.** Una imagen JPEG por petición en `realtimeInput.video` (`image/jpeg`, base64). La imagen
-de entrada cuesta 1,00 $ por 1 M de tokens, del orden de 0,0003 $ por foto (por medir). Encaja con la
-búsqueda: «¿qué es esto?» y luego Google.
+`gemini-4-live` y `gemini-3.1-flash-live-preview` no tienen fecha de retirada.
 
-**Riesgos que hay que resolver antes:**
+## 2. Interrumpir hablando (requisito previo de Duplex)
 
-1. **USB.** En el ejemplo oficial `camera_photo_app`, **GPIO33 es compartido entre la cámara (D2) y
-   USB Serial/JTAG**, que es el enlace que usa `mosaico.py iris` (instalación, logs, provisión de la
-   clave). Hay que verificar si la cámara inutiliza la consola USB de Cogitador y cómo seguir instalando
-   y diagnosticando (UART, o liberar el pin al cerrar la cámara).
-2. **DMA interna.** La captura DVP y el JPEG usan DMA. Hay que medir el bloque interno más grande
-   (`largest=` ≥ 8192, ver HANDOFF §5) con la cámara abierta durante una conversación. Abrir la
-   cámara solo para la captura y cerrarla después.
-3. **Privacidad.** Captura solo por orden explícita (toque largo u orden de voz confirmada) y aviso en
-   el ojo (por ejemplo, destello blanco) antes de disparar. No guardar imágenes en flash y no enviar
-   nada en reposo.
-4. **Reinicio.** El BSP avisa de que el DMA de la cámara o de la pantalla puede quedar activo tras un
-   reinicio por software. Hay que seguir su secuencia de parada.
-5. **Rendimiento.** Base64 de un JPEG de 30–60 KB en un único mensaje de texto. Usar búfer TX en PSRAM y
-   no bloquear el audio de subida.
+El BSP fija `no_dac_ref = true`: no hay referencia del altavoz por hardware. Por eso hoy Co solo se
+interrumpe con un toque. Hay tres opciones, de más barata a más cara:
+1. «Hola ESP» como palabra de interrupción mientras habla (WakeNet aguanta mejor su propio eco).
+2. Referencia por software: pasar a esp-sr AFE las muestras que mandamos al altavoz, con un retardo
+   medido. Riesgos: alineación, RAM interna y CPU.
+3. Referencia por hardware: iniciar el ES8311 desde `app_audio` con `no_dac_ref = false` (hay que
+   comprobar el cableado).
 
-## 2. Gemini 3.8 Extended Thinking
+## 3. Seguimiento de movimiento para orientar el iris
 
-**Qué es.** `gemini-3.8-live-extended-thinking` es un **modelo Live distinto**, no un modo de
-`gemini-3.8-live`. Razona en segundo plano mientras habla con frases de relleno («Déjame comprobarlo…»).
-Más detalles en la [ficha oficial](https://aistudio.google.com/docs/models/gemini-3.8-live-extended-thinking):
+Idea de [jamiryo-desktop-buddy](https://github.com/ersan-oz/jamiryo-desktop-buddy) (MIT):
+1. Reducir cada fotograma a una rejilla de luminancia de 32×24 a 3–5 Hz.
+2. Restar el fotograma anterior y la mediana.
+3. Calcular el centroide de las zonas que cambian y moverlo al iris con suavizado.
 
-- `thinkingLevel` admite `low`, `medium` y `high`; `minimal` se rechaza.
-- `includeThoughts: true` devuelve resúmenes del razonamiento.
-- Admite Google Search.
-- Las funciones deben ser asíncronas (`NON_BLOCKING`); `SILENT`, `WHEN_IDLE` e `INTERRUPT` no se admiten.
-- `turnComplete` llega con `interactionStatus: IN_PROGRESS` en cada relleno. El final real lo marca `IDLE`.
-- Mismo precio por token que los otros modelos Live; el pensamiento cuenta como salida.
+El obstáculo es que la cámara tendría que quedarse abierta: más DMA, más consumo y el LED encendido.
+Solo tendría sentido en reposo y con alimentación externa.
 
-**Qué ya está preparado en 1.2.0.** `interactionStatus` (`IN_PROGRESS` no cierra el turno), partes
-`thought` sin reproducir y el estado de respuesta pendiente con su límite de 30 s
-(`COGITADOR_RESPONSE_TIMEOUT_S`, que podría necesitar 60 s o más con razonamientos largos).
+## 4. Base magnética de alimentación (contactos traseros de 5 V y GND)
 
-**Pendiente.**
+Antes de diseñar hay que comprobar en el esquema:
+- a qué raíl van los contactos y qué corriente admiten;
+- que la base no realimente el USB del PC;
+- la polaridad mecánica;
+- que los imanes no saturen los magnetómetros del BSP;
+- que la fuente no meta ruido en el audio.
 
-- Decidir si es un tercer modelo, por ejemplo solo bajo petición («piensa a fondo…»), o sustituye al
-  alternativo.
-- Enviar `thinkingConfig` **solo** a los modelos que lo aceptan, porque `gemini-3.8-live` lo rechaza.
-- Medir latencia, coste y comportamiento del toque de interrupción durante el razonamiento.
-- Revisar el vigilante de modelo mudo: con rellenos hablados no debería saltar, pero hay que comprobarlo.
-
-## 3. Base magnética de alimentación (contactos traseros de 5 V y GND)
-
-**Objetivo.** Que el servocráneo se alimente o cargue al apoyarlo en una base magnética, sin cable
-USB, usando los contactos traseros de **5 V y GND** del ESP-Mosaico.
-
-**Antes de diseñar hay que verificar en el hardware** (el BSP no documenta estos contactos; sus
-ejemplos magnéticos tratan de detección por magnetómetro y ESP-NOW, no de alimentación):
-
-1. Esquema: a qué raíl va el contacto de 5 V (VBUS, entrada del cargador o salida), si tiene
-   protección contra inversión y sobretensión y la corriente máxima admitida.
-2. Que la base no realimente el USB del PC conectado a la vez. Hace falta un diodo o un *ideal diode*
-   en la base.
-3. Polaridad mecánica: imanes con orientación o guía que impidan conectar al revés.
-4. Interferencias: los imanes de la base pueden saturar los **magnetómetros** (0x11 y 0x12) que usa la
-   detección de contacto magnético del BSP. Además, el BSP excluye superficies ferromagnéticas, así
-   que no conviene usar una base de chapa de hierro.
-5. Ruido: comprobar que la fuente de la base no mete ruido en el micrófono ni en el altavoz (ES8311).
-   Medir el nivel de ruido en los logs `diag` (`peak=` dBFS) en reposo.
-
-**Software (opcional y posterior).** Leer el BQ27220 (indicador de batería) para saber si está
-cargando y reflejarlo en el ojo en reposo (por ejemplo, un pulso tenue). No forma parte de esta
-versión.
+Después, opcionalmente, leer el BQ27220 para mostrar la carga en el ojo.

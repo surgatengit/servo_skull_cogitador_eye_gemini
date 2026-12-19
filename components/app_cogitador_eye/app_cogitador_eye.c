@@ -18,9 +18,14 @@
 #define IRIS_HALF              110      /* iris radius; pupil centre in iris space */
 #define PUPIL_MIN              50
 #define PUPIL_MAX              130
-#define LID_TOP_OPEN           (-250)
-#define LID_BOTTOM_OPEN        480
-#define LID_TRAVEL             250
+/* Blink shutter, drawn as a flipbook of SHUTTER_SETS camera diaphragms. Each set is six
+ * blades (thick GSP lines) whose inner edges form a hexagon, rotated 10 degrees more than the
+ * previous set. GSP shapes cannot rotate, so each blink step shows the set that matches its
+ * closure: the hexagon turns as it closes. Hidden sets cost no rendering. Painting order
+ * cannot close the overlap cycle (blade 5 is painted last but blade 0 lies over it), so
+ * edge 5 stops at their vertex and the part of edge 0 over blade 5 is painted again. */
+#define SHUTTER_SETS           4
+#define SHUTTER_PIECES         13       /* per set: 6 blades, 6 edge lines and edge0 again */
 #define GLOW_LEVELS            8.0f     /* quantized glow brightness steps */
 #define GLOW_MIN_TICKS         3        /* >= ~100 ms between glow repaints */
 /* Gallery X (gallery_close button hit area in ui/main.json; keep in sync). */
@@ -73,11 +78,83 @@
 #define SECRET_LINES           11
 #define SECRET_CAPACITY        480
 
-/* Blink phases in ticks (~66 ms close, ~33 ms hold, ~100 ms open). */
-#define BLINK_CLOSE_TICKS      2
+/* Blink phases in ticks (~100 ms close, ~33 ms hold, ~133 ms open), eased. */
+#define BLINK_CLOSE_TICKS      3
 #define BLINK_HOLD_TICKS       1
-#define BLINK_OPEN_TICKS       3
+#define BLINK_OPEN_TICKS       4
 #define BLINK_TOTAL_TICKS      (BLINK_CLOSE_TICKS + BLINK_HOLD_TICKS + BLINK_OPEN_TICKS)
+
+/* Each blade piece moves in a straight line between its open and closed top-left corner.
+ * Generated with the geometry of ui/main.json (keep in sync), set by set. */
+typedef struct {
+    esp_err_t (*set_position)(esp_gsp_handle_t gsp, int32_t x, int32_t y);
+    int16_t open_x, open_y, closed_x, closed_y;
+} shutter_piece_t;
+
+static const shutter_piece_t SHUTTER[SHUTTER_SETS * SHUTTER_PIECES] = {
+    { gsp_cogitador_s0_blade0_set_position, -50, -191, -50, 13 },
+    { gsp_cogitador_s0_edge0_set_position, -50, 38, -50, 242 },
+    { gsp_cogitador_s0_blade1_set_position, 253, -284, 76, -182 },
+    { gsp_cogitador_s0_edge1_set_position, 267, -112, 90, -10 },
+    { gsp_cogitador_s0_blade2_set_position, 253, 32, 76, -70 },
+    { gsp_cogitador_s0_edge2_set_position, 267, 88, 90, -14 },
+    { gsp_cogitador_s0_blade3_set_position, -50, 439, -50, 235 },
+    { gsp_cogitador_s0_edge3_set_position, -50, 438, -50, 234 },
+    { gsp_cogitador_s0_blade4_set_position, -293, 32, -116, -70 },
+    { gsp_cogitador_s0_edge4_set_position, -80, 88, 97, -14 },
+    { gsp_cogitador_s0_blade5_set_position, -293, -284, -116, -182 },
+    { gsp_cogitador_s0_edge5_set_position, -107, 39, 11, 243 },
+    { gsp_cogitador_s0_edge0b_set_position, -335, 37, -218, 242 },
+    { gsp_cogitador_s1_blade0_set_position, -106, -236, -141, -35 },
+    { gsp_cogitador_s1_edge0_set_position, -12, -9, -48, 192 },
+    { gsp_cogitador_s1_blade1_set_position, 322, -255, 130, -185 },
+    { gsp_cogitador_s1_edge1_set_position, 327, -102, 136, -33 },
+    { gsp_cogitador_s1_blade2_set_position, 180, 105, 24, -26 },
+    { gsp_cogitador_s1_edge2_set_position, 205, 145, 49, 14 },
+    { gsp_cogitador_s1_blade3_set_position, -215, 385, -180, 184 },
+    { gsp_cogitador_s1_edge3_set_position, -82, 385, -46, 184 },
+    { gsp_cogitador_s1_blade4_set_position, -270, -40, -78, -110 },
+    { gsp_cogitador_s1_edge4_set_position, -48, 34, 143, -35 },
+    { gsp_cogitador_s1_blade5_set_position, -303, -299, -147, -168 },
+    { gsp_cogitador_s1_edge5_set_position, -136, 22, -56, 243 },
+    { gsp_cogitador_s1_edge0b_set_position, -293, -58, -213, 163 },
+    { gsp_cogitador_s2_blade0_set_position, -40, -270, -110, -78 },
+    { gsp_cogitador_s2_edge0_set_position, 34, -48, -35, 143 },
+    { gsp_cogitador_s2_blade1_set_position, 385, -215, 184, -180 },
+    { gsp_cogitador_s2_edge1_set_position, 385, -82, 184, -46 },
+    { gsp_cogitador_s2_blade2_set_position, 105, 180, -26, 24 },
+    { gsp_cogitador_s2_edge2_set_position, 145, 205, 14, 49 },
+    { gsp_cogitador_s2_blade3_set_position, -255, 322, -185, 130 },
+    { gsp_cogitador_s2_edge3_set_position, -102, 327, -33, 136 },
+    { gsp_cogitador_s2_blade4_set_position, -236, -106, -35, -141 },
+    { gsp_cogitador_s2_edge4_set_position, -9, -12, 192, -48 },
+    { gsp_cogitador_s2_blade5_set_position, -299, -303, -168, -147 },
+    { gsp_cogitador_s2_edge5_set_position, -154, 11, -113, 243 },
+    { gsp_cogitador_s2_edge0b_set_position, -234, -146, -193, 86 },
+    { gsp_cogitador_s3_blade0_set_position, 32, -293, -70, -116 },
+    { gsp_cogitador_s3_edge0_set_position, 88, -80, -14, 97 },
+    { gsp_cogitador_s3_blade1_set_position, 439, -50, 235, -50 },
+    { gsp_cogitador_s3_edge1_set_position, 438, -50, 234, -50 },
+    { gsp_cogitador_s3_blade2_set_position, 32, 253, -70, 76 },
+    { gsp_cogitador_s3_edge2_set_position, 88, 267, -14, 90 },
+    { gsp_cogitador_s3_blade3_set_position, -283, 253, -181, 76 },
+    { gsp_cogitador_s3_edge3_set_position, -112, 267, -10, 90 },
+    { gsp_cogitador_s3_blade4_set_position, -191, -50, 13, -50 },
+    { gsp_cogitador_s3_edge4_set_position, 38, -50, 242, -50 },
+    { gsp_cogitador_s3_blade5_set_position, -284, -293, -182, -116 },
+    { gsp_cogitador_s3_edge5_set_position, -160, 8, -160, 243 },
+    { gsp_cogitador_s3_edge0b_set_position, -160, -222, -160, 13 },
+};
+
+static esp_err_t shutter_set_visible(esp_gsp_handle_t ui, int set, bool visible)
+{
+    switch (set) {
+    case 0: return gsp_cogitador_shutter0_set_visible(ui, visible);
+    case 1: return gsp_cogitador_shutter1_set_visible(ui, visible);
+    case 2: return gsp_cogitador_shutter2_set_visible(ui, visible);
+    default: return gsp_cogitador_shutter3_set_visible(ui, visible);
+    }
+}
 
 typedef struct {
     uint32_t color;         /* 0xRRGGBB */
@@ -142,6 +219,7 @@ struct app_cogitador_eye {
     bool double_blink;
     /* Last values pushed to the scene, to avoid redundant setters. */
     int32_t last_iris_x, last_iris_y, last_pupil, last_lid;
+    int shutter_set;                /* visible blink set, -1 when open */
     uint32_t last_glow, last_ring, last_core;
     uint32_t glow_ticks;   /* ticks since the last glow repaint */
     float phase;
@@ -263,14 +341,16 @@ static float blink_closure(struct app_cogitador_eye *eye)
         return 0.0f;
     }
     const uint32_t t = eye->blink_tick;
+    float x;
     if (t < BLINK_CLOSE_TICKS) {
-        return (float)(t + 1U) / BLINK_CLOSE_TICKS;
-    }
-    if (t < BLINK_CLOSE_TICKS + BLINK_HOLD_TICKS) {
+        x = (float)(t + 1U) / BLINK_CLOSE_TICKS;
+    } else if (t < BLINK_CLOSE_TICKS + BLINK_HOLD_TICKS) {
         return 1.0f;
+    } else {
+        const uint32_t open = t - BLINK_CLOSE_TICKS - BLINK_HOLD_TICKS;
+        x = 1.0f - (float)(open + 1U) / BLINK_OPEN_TICKS;
     }
-    const uint32_t open = t - BLINK_CLOSE_TICKS - BLINK_HOLD_TICKS;
-    return 1.0f - (float)(open + 1U) / BLINK_OPEN_TICKS;
+    return x * x * (3.0f - 2.0f * x); /* smoothstep: soft start and landing */
 }
 
 static void step_blink(struct app_cogitador_eye *eye)
@@ -513,7 +593,7 @@ static void animate(esp_gsp_handle_t ui, void *ctx)
 
     apply_colors(eye, glow_gain);
 
-    /* Eyelids. */
+    /* Blink shutter. */
     if (eye->blink_request) {
         eye->blink_request = 0;
         if (!eye->blinking) {
@@ -521,12 +601,35 @@ static void animate(esp_gsp_handle_t ui, void *ctx)
         }
     }
     step_blink(eye);
-    const int32_t lid = (int32_t)lroundf(blink_closure(eye) * LID_TRAVEL);
-    if (lid != eye->last_lid) {
-        bool ok = remember(eye, gsp_cogitador_lid_top_set_y(eye->ui, LID_TOP_OPEN + lid));
-        ok = remember(eye, gsp_cogitador_lid_bottom_set_y(eye->ui, LID_BOTTOM_OPEN - lid)) && ok;
+    const float closure = blink_closure(eye);
+    const int32_t step = (int32_t)lroundf(closure * 1000.0f);
+    if (step != eye->last_lid) {
+        /* Open: every set hidden. Otherwise the set that matches the closure (0..3). */
+        int set = -1;
+        if (step > 0) {
+            set = (int)(closure * SHUTTER_SETS);
+            set = set >= SHUTTER_SETS ? SHUTTER_SETS - 1 : set;
+        }
+        bool ok = true;
+        if (set >= 0) {
+            for (size_t i = 0; i < SHUTTER_PIECES; ++i) {
+                const shutter_piece_t *piece = &SHUTTER[set * SHUTTER_PIECES + i];
+                const int32_t x = piece->open_x +
+                                  (int32_t)lroundf((piece->closed_x - piece->open_x) * closure);
+                const int32_t y = piece->open_y +
+                                  (int32_t)lroundf((piece->closed_y - piece->open_y) * closure);
+                ok = remember(eye, piece->set_position(eye->ui, x, y)) && ok;
+            }
+            ok = remember(eye, shutter_set_visible(eye->ui, set, true)) && ok;
+        }
+        if (set != eye->shutter_set) {
+            if (eye->shutter_set >= 0) {
+                ok = remember(eye, shutter_set_visible(eye->ui, eye->shutter_set, false)) && ok;
+            }
+            eye->shutter_set = set;
+        }
         if (ok) {
-            eye->last_lid = lid;
+            eye->last_lid = step;
         }
     }
 }
@@ -687,6 +790,7 @@ esp_gsp_err_t app_cogitador_eye_create(esp_gsp_handle_t ui, const app_cogitador_
     eye->drawn_state = APP_COGITADOR_EYE_IDLE;
     eye->pupil = STYLES[APP_COGITADOR_EYE_IDLE].pupil;
     eye->last_iris_x = eye->last_iris_y = eye->last_pupil = eye->last_lid = -1000;
+    eye->shutter_set = -1;
     eye->last_glow = eye->last_ring = eye->last_core = 0xFFFFFFFFu;
     pick_gaze_target(eye);
     schedule_blink(eye);

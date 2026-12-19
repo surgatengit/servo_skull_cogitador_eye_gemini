@@ -124,7 +124,7 @@ foto con su cámara y te la describe.
 | 🎙️ | **Voces de Gemini 4** | Sami (serena) y Brio (más viva), del plan gratuito de Gemini 4 Live. Se cambian pidiéndoselo, tocando el círculo de arriba a la derecha o por USB. Con el modelo de reserva habla con Charon. |
 | 🔎 | **Google Search opcional** | Puede buscar en Google datos recientes (desactivado por defecto: el plan gratuito agota la cuota). |
 | 💸 | **Coste cero para empezar** | Funciona con el **plan gratuito** de Gemini (con sus límites de uso). |
-| 🧪 | **Hecho con rigor** | Tests en PC, simulador de la interfaz, parches documentados y probados en el hardware real, y una copia mínima del BSP oficial que arregla la memoria DMA de la pantalla. |
+| 🧪 | **Hecho con rigor** | Tests en PC, simulador de la interfaz y todo probado en el hardware real con el BSP oficial. |
 
 > [!NOTE]
 > **Limitación conocida:** después de instalar un firmware (o de un reinicio por software), la cámara
@@ -295,8 +295,7 @@ si el dispositivo va a cambiar de manos.
 | [docs/DESIGN.md](docs/DESIGN.md) | Diseño, requisitos y decisiones |
 | [docs/MODULOS.md](docs/MODULOS.md) | Ficha de los módulos y del hardware, con lo confirmado en el dispositivo |
 | [docs/GOOGLE_SEARCH.md](docs/GOOGLE_SEARCH.md) | Google Search: fuentes, cuotas, costes y pensamiento |
-| [docs/RESEARCH.md](docs/RESEARCH.md) | Proyectos de referencia y propuesta por fases |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Ampliaciones futuras (Extended Thinking, base magnética…) |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Ideas pendientes (Gemini Live 1 y Duplex, interrumpir hablando, base magnética…) |
 
 ## 🛠️ Para desarrolladores
 

@@ -38,12 +38,5 @@ fijo, apagar), `color` (rojo, ambar, verde, azul, blanco, morado; rojo by defaul
 the module's slot with `app_modules_find()`; without the module, Co says so. The LED pin (GPIO38
 on the right slot, GPIO15 on the left) is not an audio pin.
 
-**Voice quality (2026-12-19):** once, Co's voice sounded degraded while a 5 s rainbow ran, with 0
-playback underruns, so it was not network or buffering. A later 10 s rainbow at medium brightness,
-with Co telling a long story, sounded fine. If it comes back, compare `brillo` bajo and alto to tell
-an electrical cause (LED current on the supply) from a software one (RMT, ADC or GPIO set up by
-the driver).
-
-**Memory:** linking the driver costs about 5 KB of internal RAM, and the lights task keeps 4 KiB
-after the first effect. After a session with lights, the largest free internal block at rest was
-40 KB (63 KB before modules and lights), with no allocation failures.
+**Memory:** the driver costs about 5 KB of internal RAM, and the lights task keeps 4 KiB after the
+first effect.

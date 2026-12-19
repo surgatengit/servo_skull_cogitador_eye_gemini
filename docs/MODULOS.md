@@ -27,8 +27,7 @@ Ficha de lo que lleva el Cogitador y de lo que se ha **confirmado en el disposit
   0,5 s después de arrancar.
 - En pantalla, cada cambio sale 3 s con las dos ranuras: `CÁMARA | INTERACCIÓN`. Co lo consulta con
   `consultar_modulos`.
-- **Conecta y quita módulos con el Cogitador apagado.** El gestor admite hacerlo en marcha, pero una
-  conexión en caliente dejó la Wi-Fi sin encontrar el punto de acceso hasta apagar y encender.
+- Conecta y quita módulos con el Cogitador apagado.
 
 ### Pines de cada ranura
 
@@ -50,8 +49,7 @@ la derecha.
 | extra | 19 | **52** | Derecha = DOUT de audio |
 | extra | 55 | **49** | Derecha = WS de audio |
 
-Los pines extra de la ranura derecha son el bus del audio. Se sospechó de ellos por una voz metálica
-con el Interaction puesto, pero la prueba con y sin el módulo salió bien en los dos casos.
+Los pines extra de la ranura derecha son el bus del audio.
 
 ## Módulos probados
 

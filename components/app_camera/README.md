@@ -67,4 +67,4 @@ Kconfig: `COGITADOR_CAMERA*`.
 
 At CMake configure time, `mosaico_module_camera` patches ESP-IDF's DVP driver (`esp_driver_cam`)
 in `$IDF_PATH`, and the SC101IOT sensor in `managed_components`. That was the owner's decision on
-2026-11-25: see `docs/HANDOFF.md` §5.
+2026-11-25: see `docs/HANDOFF.md`, "Trampas conocidas".

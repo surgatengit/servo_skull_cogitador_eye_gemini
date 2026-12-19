@@ -1,7 +1,7 @@
 # app_cogitador_eye
 
 Mechanical eye of Cogitador M-01: a full-screen GSP scene (`ui/main.json`) with an
-animated iris group, pupil, eyelids, status glow ring and a transparent
+animated iris group, pupil, blink shutter, status glow ring and a transparent
 full-screen tap target. The same controller runs on the device and on the Host
 simulator (`host/`). It depends only on the public ESP-GSP API and the bindings
 generated from `ui/main.json`; it never imports BSP, networking or `main`.
@@ -11,8 +11,13 @@ generated from `ui/main.json`; it never imports BSP, networking or `main`.
 - 30 fps GSP timer (`EYE_TICK_MS` = 33 ms) on the render task.
 - Gaze: random targets inside the socket (range and hold time per state),
   critically damped spring, microsaccades every ~300 ms.
-- Blinks every 2.5–7 s (~200 ms, 20 % chance of a double blink) and a blink
-  acknowledging each tap.
+- Blinks every 2.5–7 s (~270 ms with smoothstep easing, 20 % chance of a double
+  blink) and a blink acknowledging each tap. The blink is a camera diaphragm:
+  six blades close a hexagon to the centre, under the bezel ring that masks them.
+  Shapes cannot rotate, so four pre-rotated sets act as a flipbook and the hexagon
+  turns as it closes. Only the current set is visible, and only while blinking.
+- Depth without images: translucent socket layers let the glow bleed inwards,
+  and thin translucent rings on the iris give it a machined look.
 - State colors (0xRRGGBB): idle `00E5FF`, listening `FF1A1A`, processing
   `FFB000`, speaking `20FF60`, error `B040FF`. The glow ring pulses while
   listening/processing, follows the output level while speaking and flashes on error.
