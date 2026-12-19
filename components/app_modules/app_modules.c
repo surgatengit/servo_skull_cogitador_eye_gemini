@@ -30,7 +30,7 @@ static const module_kind_t KINDS[] = {
     },
     { MOSAICO_BOARD_TYPE_INTERACT, "INTERACCIÓN",
       "el módulo de interacción (dos botones, sensor de movimiento, sensor de luz, seis LED y "
-      "emisor de infrarrojos)", NULL },
+      "emisor de infrarrojos)", "puedes encender sus seis LED con animar_luces" },
     { MOSAICO_BOARD_TYPE_RELAY, "RELÉS", "el módulo de relés", NULL },
     { MOSAICO_BOARD_TYPE_MATRIX_LED, "MATRIZ LED", "la matriz de LED", NULL },
     { MOSAICO_BOARD_TYPE_THERMAL, "TÉRMICA", "la cámara térmica", NULL },
@@ -157,6 +157,17 @@ static const char *slot_label(app_module_slot_t slot)
         return kind ? kind->label : "MÓDULO";
     }
     return "?"; /* still being read, or an invalid descriptor */
+}
+
+int app_modules_find(uint8_t board_type)
+{
+    for (int slot = 0; slot < APP_MODULE_SLOT_COUNT; ++slot) {
+        const app_module_info_t info = app_modules_get((app_module_slot_t)slot);
+        if (info.state == APP_MODULE_IDENTIFIED && info.board_type == board_type) {
+            return slot;
+        }
+    }
+    return -1;
 }
 
 void app_modules_status_text(char *out, size_t out_size)

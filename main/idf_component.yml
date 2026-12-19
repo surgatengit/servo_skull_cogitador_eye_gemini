@@ -15,6 +15,10 @@ dependencies:
   mosaico_module_mgr:
     version: "*"
     override_path: "../../../submodule/esp-mosaico-bsp/components/mosaico_module_mgr"
+  # Official Interaction module driver (six WS2812 LEDs, buttons, PIR, light, IR).
+  mosaico_module_interact:
+    version: "*"
+    override_path: "../../../submodule/esp-mosaico-bsp/components/mosaico_module_interact"
   esp_iris:
     version: "*"
     override_path: "../../../submodule/esp-mosaico-utils/ESP-Iris/components/esp_iris"

@@ -49,6 +49,10 @@ app_module_info_t app_modules_get(app_module_slot_t slot);
  * is being read. */
 void app_modules_status_text(char *out, size_t out_size);
 
+/** First slot (APP_MODULE_SLOT_LEFT first) holding an identified module of this
+ * mosaico_board_type_t, or -1. */
+int app_modules_find(uint8_t board_type);
+
 /** Spanish sentence for Co describing both slots and what Co can do with them.
  * Returns the length written (truncated to out_size - 1). */
 size_t app_modules_describe(char *out, size_t out_size);

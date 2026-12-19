@@ -40,7 +40,16 @@ Cambios en Cogitador:
   encender (antes lo arrancaba la cámara con la primera foto), igual que el ejemplo del BSP
   `module_slot_scan`: suscripción a eventos y lectura en vivo con `get_info`. Cada cambio sale 3 s en
   la línea de estado con las dos ranuras (`CÁMARA | INTERACCIÓN`, `VACÍA | RELÉS`) y Co tiene
-  `consultar_modulos` (antes se inventaba que tenía cámara). Ficha completa en [MODULOS.md](MODULOS.md). Solo la cámara se usa; el resto se
+  `consultar_modulos` (antes se inventaba que tenía cámara). Ficha completa en [MODULOS.md](MODULOS.md).
+- **Luces del Interaction (`app_lights`):** Co tiene `animar_luces` (giro, latido, arcoíris, destello,
+  fijo o apagar; seis colores; 1–30 s). Usa el driver oficial `mosaico_module_interact`: abre el
+  módulo, anima en su propia tarea y lo devuelve al acabar, como la cámara. Brillo bajo, medio o
+  alto. Probado en el dispositivo. Una vez la voz sonó defectuosa durante un arcoíris (0 cortes de
+  reproducción); luego no se repitió. Si vuelve, comparar brillo bajo y alto (eléctrico o software).
+  Co llama ahora a la función antes de hablar: antes anunció luces sin encenderlas.
+- **Memoria interna a vigilar:** bloque libre más grande en reposo 63 KB → 53 KB (gestor de módulos
+  al arrancar) → 47 KB (driver de luces) → 40 KB tras una sesión con luces. Sin fallos de memoria.
+  Si aparecen, mover pilas de tareas (gestor, luces) a PSRAM. Solo la cámara se usa; el resto se
   nombra. Los pines extra de la ranura derecha (40, 37, 54, 52, 49) son el bus I2S del audio.
   Conectar y quitar módulos con el Cogitador apagado: una conexión en caliente dejó la Wi-Fi sin
   encontrar el punto de acceso hasta apagar y encender.

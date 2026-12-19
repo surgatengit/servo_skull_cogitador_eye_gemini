@@ -9,6 +9,7 @@
 #include "app_audio.h"
 #include "app_camera.h"
 #include "app_gemini_live.h"
+#include "app_lights.h"
 #include "app_modules.h"
 #include "app_photos.h"
 #include "app_rol_web.h"
@@ -21,6 +22,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "mosaico_module_mgr.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -79,6 +81,8 @@ static const char *TAG = "cog_session";
 #define TOOL_TURN               "pedir_turno"
 #define TOOL_END                "terminar_partida"
 #define TOOL_MODULES            "consultar_modulos"
+#define TOOL_LIGHTS             "animar_luces"
+#define LIGHTS_DEFAULT_S        5
 #define MODULES_TEXT_CAPACITY   512
 #define TOOL_ARGS_CAPACITY      6144    /* function call arguments (JSON): the saved-game summary */
 #define ROLE_IDLE_TIMEOUT_US    ((int64_t)CONFIG_COGITADOR_ROLE_IDLE_TIMEOUT_S * 1000 * 1000)
@@ -114,7 +118,10 @@ static const char CO_PERSONA[] =
     "despídete con una sola frase corta: un máster de rol toma el relevo."
     " Tienes dos ranuras para módulos, izquierda y derecha. Si te preguntan qué tienes "
     "conectado, si tienes cámara o por cualquier módulo, llama a consultar_modulos y responde "
-    "con lo que devuelva: nunca lo supongas."
+    "con lo que devuelva: nunca lo supongas. Si te piden luces, una animación de luces o un "
+    "color, llama a animar_luces antes de hablar; funciona con el módulo de interacción."
+    " Para cualquier acción (fotos, dados, luces, voz) llama primero a su función y habla "
+    "después: si no la llamas no ocurre nada, así que nunca anuncies una acción sin llamarla."
     " Todo es hablado: sin títulos, listas ni símbolos."
 #if CONFIG_COGITADOR_GOOGLE_SEARCH
     SEARCH_RULE
@@ -300,7 +307,22 @@ static const char CO_FUNCTIONS[] =
     "{\"name\":\"" TOOL_MODULES "\","
     "\"description\":\"Dice qué módulo hay ahora mismo en cada ranura de Co (izquierda y "
     "derecha), según el gestor de módulos, y qué puedes hacer con cada uno. Úsala siempre que "
-    "pregunten qué tienes conectado o si tienes cámara.\"}"
+    "pregunten qué tienes conectado o si tienes cámara.\"},"
+    "{\"name\":\"" TOOL_LIGHTS "\","
+    "\"description\":\"Anima los seis LED del módulo de interacción, esté en la ranura que "
+    "esté. Se apagan solas al acabar el tiempo.\","
+    "\"parameters\":{\"type\":\"OBJECT\",\"properties\":{"
+    "\"efecto\":{\"type\":\"STRING\",\"enum\":[\"giro\",\"latido\",\"arcoiris\","
+    "\"destello\",\"fijo\",\"apagar\"],\"description\":\"giro: una luz da vueltas. latido: "
+    "todas suben y bajan. arcoiris: colores en movimiento (ignora el color). destello: "
+    "parpadeo rápido. fijo: un color quieto. apagar: apaga las luces ya.\"},"
+    "\"color\":{\"type\":\"STRING\",\"enum\":[\"rojo\",\"ambar\",\"verde\",\"azul\","
+    "\"blanco\",\"morado\"],\"description\":\"Por defecto rojo, el del Mechanicus.\"},"
+    "\"segundos\":{\"type\":\"INTEGER\",\"description\":\"Duración, de 1 a 30 segundos; "
+    "por defecto 5.\"},"
+    "\"brillo\":{\"type\":\"STRING\",\"enum\":[\"bajo\",\"medio\",\"alto\"],"
+    "\"description\":\"Por defecto medio.\"}},"
+    "\"required\":[\"efecto\"]}}"
     "]";
 
 /* Functions of the role master (1.7.0). */
@@ -1755,6 +1777,73 @@ static void saved_title(char *out, size_t cap)
     free(json);
 }
 
+/* animar_luces: an effect on the Interaction module's six LEDs (app_lights). */
+static void run_lights(const tool_slot_t *slot, const cJSON *args)
+{
+    static const struct { const char *name; app_lights_effect_t effect; } EFFECTS[] = {
+        { "giro", APP_LIGHTS_SPIN }, { "latido", APP_LIGHTS_PULSE },
+        { "arcoiris", APP_LIGHTS_RAINBOW }, { "arcoíris", APP_LIGHTS_RAINBOW },
+        { "destello", APP_LIGHTS_FLASH }, { "fijo", APP_LIGHTS_SOLID },
+    };
+    static const struct { const char *name; app_lights_color_t color; } COLORS[] = {
+        { "rojo", { 255, 16, 0 } }, { "ambar", { 255, 110, 0 } }, { "ámbar", { 255, 110, 0 } },
+        { "verde", { 0, 255, 40 } }, { "azul", { 0, 70, 255 } },
+        { "blanco", { 255, 255, 255 } }, { "morado", { 170, 0, 255 } },
+    };
+    const char *effect_name = arg_str(args, "efecto");
+    if (effect_name && strcmp(effect_name, "apagar") == 0) {
+        (void)app_lights_stop();
+        answer_tool(slot, "{\"result\":\"Luces apagadas.\"}");
+        return;
+    }
+    const int module_slot = app_modules_find(MOSAICO_BOARD_TYPE_INTERACT);
+    if (module_slot < 0) {
+        answer_tool(slot, "{\"error\":\"No tengo el módulo de interacción conectado: sin él no "
+                    "hay luces.\"}");
+        return;
+    }
+    app_lights_effect_t effect = APP_LIGHTS_SPIN;
+    for (size_t i = 0; effect_name && i < sizeof(EFFECTS) / sizeof(EFFECTS[0]); ++i) {
+        if (strcmp(effect_name, EFFECTS[i].name) == 0) {
+            effect = EFFECTS[i].effect;
+        }
+    }
+    app_lights_color_t color = COLORS[0].color;
+    const char *color_name = arg_str(args, "color");
+    for (size_t i = 0; color_name && i < sizeof(COLORS) / sizeof(COLORS[0]); ++i) {
+        if (strcmp(color_name, COLORS[i].name) == 0) {
+            color = COLORS[i].color;
+        }
+    }
+    static const struct { const char *name; uint8_t level; } LEVELS[] = {
+        { "bajo", 8 }, { "medio", 64 }, { "alto", 160 },
+    };
+    uint8_t brightness = LEVELS[1].level;
+    const char *level_name = arg_str(args, "brillo");
+    for (size_t i = 0; level_name && i < sizeof(LEVELS) / sizeof(LEVELS[0]); ++i) {
+        if (strcmp(level_name, LEVELS[i].name) == 0) {
+            brightness = LEVELS[i].level;
+        }
+    }
+    const cJSON *seconds = cJSON_GetObjectItemCaseSensitive(args, "segundos");
+    int duration_s = cJSON_IsNumber(seconds) ? (int)seconds->valuedouble : LIGHTS_DEFAULT_S;
+    duration_s = duration_s < 1 ? 1 : duration_s > APP_LIGHTS_MAX_MS / 1000 ? APP_LIGHTS_MAX_MS / 1000
+                                                                             : duration_s;
+    const esp_err_t err = app_lights_start(module_slot, effect, color, brightness,
+                                           (uint32_t)duration_s * 1000U);
+    if (err == ESP_OK) {
+        char reply[96];
+        snprintf(reply, sizeof(reply), "{\"result\":\"Luces en marcha durante %d segundos.\"}",
+                 duration_s);
+        answer_tool(slot, reply);
+    } else {
+        ESP_LOGW(TAG, "lights failed (%s)", esp_err_to_name(err));
+        answer_tool(slot, err == ESP_ERR_NOT_FOUND
+                    ? "{\"error\":\"El módulo de interacción no ha respondido.\"}"
+                    : "{\"error\":\"Las luces no han podido encenderse.\"}");
+    }
+}
+
 /* consultar_modulos: what the official module manager sees in each slot now. */
 static void run_modules(const tool_slot_t *slot)
 {
@@ -1944,6 +2033,8 @@ static void run_tool(int index)
         run_load(slot, args);
     } else if (open && strcmp(slot->name, TOOL_MODULES) == 0) {
         run_modules(slot);
+    } else if (open && strcmp(slot->name, TOOL_LIGHTS) == 0) {
+        run_lights(slot, args);
     } else if (open) {
         ESP_LOGW(TAG, "unknown function %s", slot->name);
         if (s.persona == PERSONA_MASTER && strstr(slot->name, "secret")) {

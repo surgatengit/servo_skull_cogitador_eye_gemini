@@ -50,8 +50,8 @@ la derecha.
 | extra | 19 | **52** | Derecha = DOUT de audio |
 | extra | 55 | **49** | Derecha = WS de audio |
 
-Los pines extra de la ranura derecha son el bus del audio. Es la hipótesis abierta de la voz metálica
-con el Interaction puesto (falta la prueba con y sin el módulo).
+Los pines extra de la ranura derecha son el bus del audio. Se sospechó de ellos por una voz metálica
+con el Interaction puesto, pero la prueba con y sin el módulo salió bien en los dos casos.
 
 ## Módulos probados
 
@@ -81,7 +81,7 @@ con el Interaction puesto (falta la prueba con y sin el módulo).
 | LED | **6 LED RGB WS2812**: color de uno, de todos o de una tira entera (según el driver) |
 | Infrarrojos | Emisor NEC: dirección y comando (según el driver) |
 | Pines en la derecha | Luz 46, IR 47, botón izquierdo 11, botón derecho 10, PIR 5, LED 38 |
-| Uso en Cogitador | Detectado y nombrado; Co todavía no lo usa |
+| Uso en Cogitador | Detectado y nombrado. Co anima los 6 LED con `animar_luces` ([app_lights](../components/app_lights/README.md)): probado en el dispositivo (arcoíris de 5 y 10 s, foto con el módulo puesto) |
 | Driver | `mosaico_module_interact` del BSP: `open`, `read_inputs`, `led_set/write/fill/clear`, `ir_send_nec`, `close` |
 
 ## Otros módulos oficiales (sin probar)

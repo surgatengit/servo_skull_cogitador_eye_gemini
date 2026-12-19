@@ -25,7 +25,9 @@ Reports what sits in each ESP-Mosaico module slot (left and right), using the of
   about half a second after start; the two boot events arrive 20 ms apart, so one notice per slot
   would hide the first.
 - Co has the `consultar_modulos` function. It returns a Spanish sentence for both slots and what
-  Co can do with each module (only the camera is usable today; the camera works only on the left).
+  Co can do with each module: photos with the camera (left slot only) and LED effects with the
+  Interaction module (`animar_luces`, see `app_lights`). `app_modules_find()` gives the slot of a
+  module type.
 - The camera keeps claiming the left slot through the manager (`mosaico_camera_new`), so it is
   never driven when another module or no module is there.
 

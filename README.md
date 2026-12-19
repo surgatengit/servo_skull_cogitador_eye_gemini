@@ -305,9 +305,10 @@ si el dispositivo va a cambiar de manos.
 | Componente | Responsabilidad |
 |---|---|
 | [`app_cogitador_eye`](components/app_cogitador_eye/README.md) | Ojo mecánico GSP (iris, parpadeo, colores, toque, galería, hasta 10 dados, secretos, botones de voz y de dados); también corre en el simulador |
-| [`app_cogitador_session`](components/app_cogitador_session/README.md) | Máquina de estados de la conversación; herramientas `capturar_imagen`, `consultar_modulos`, `tirar_dados`, `preparar_tirada`, `cambiar_voz`, `modo_rol`, `mostrar_secreto`, `estado_jugadores`, `actualizar_ficha`, `guardar_partida` y `cargar_partida`; galería |
+| [`app_cogitador_session`](components/app_cogitador_session/README.md) | Máquina de estados de la conversación; herramientas `capturar_imagen`, `consultar_modulos`, `animar_luces`, `tirar_dados`, `preparar_tirada`, `cambiar_voz`, `modo_rol`, `mostrar_secreto`, `estado_jugadores`, `actualizar_ficha`, `guardar_partida` y `cargar_partida`; galería |
 | [`app_gemini_live`](components/app_gemini_live/README.md) | Cliente Gemini Live por WSS (setup, audio, imágenes, herramientas, reanudación, grounding) |
 | [`app_camera`](components/app_camera/README.md) | Fotos bajo demanda: cámara izquierda, reset del sensor, PPA y JPEG por hardware |
+| [`app_lights`](components/app_lights/README.md) | Efectos en los 6 LED del módulo de interacción con su driver oficial |
 | [`app_modules`](components/app_modules/README.md) | Qué módulo hay en cada ranura, con el gestor de módulos oficial del BSP; aviso en pantalla y respuesta para Co |
 | [`app_photos`](components/app_photos/README.md) | Últimas 10 fotos en la partición `photos` |
 | [`app_rol_web`](components/app_rol_web/README.md) | Página del móvil para los secretos del modo rol (solo mientras dura) |
